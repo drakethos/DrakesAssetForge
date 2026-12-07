@@ -1,0 +1,7 @@
+{
+  // No costs: a registered item with no recipe.
+  "id": "forge_test_nocraft",
+  "kind": "item",
+  "base": "KnifeFlint",
+  "name": "Forge Test Uncraftable"
+}

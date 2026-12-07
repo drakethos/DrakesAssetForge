@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DrakesForge.Format;
-using Jotunn.Configs;
-using Jotunn.Entities;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
@@ -31,7 +28,7 @@ internal sealed class ForgeEntry
     public LookBaseline Baseline { get; }
 }
 
-/// <summary>Builds recipes into Jotunn items/pieces (or edits vanilla prefabs for reskins) and re-applies them on reload.</summary>
+/// <summary>Builds recipes into new items/pieces/creatures (or edits vanilla prefabs for reskins) and re-applies them on reload.</summary>
 internal sealed class ForgeRegistry
 {
     private readonly Dictionary<string, ForgeEntry> _entries = new(StringComparer.Ordinal);
@@ -73,11 +70,10 @@ internal sealed class ForgeRegistry
 
         if (!_sanitizeHooked)
         {
-            // Last line of defence: a cost Jotunn couldn't resolve leaves an empty requirement, which crashes
+            // Last line of defence: an empty requirement (another mod's, or a cost that didn't resolve) crashes
             // Piece.DropResources when the piece is removed. Drop those once everything is registered.
             _sanitizeHooked = true;
-            PieceManager.OnPiecesRegistered += SanitizeRequirements;
-            ItemManager.OnItemsRegistered += SanitizeRequirements;
+            ForgeGame.Registered += SanitizeRequirements;
         }
 
         foreach (var pack in all)
@@ -218,7 +214,7 @@ internal sealed class ForgeRegistry
 
     private bool Register(LoadedPack pack, ItemRecipe recipe)
     {
-        var basePrefab = ForgeApi.ExtraPrefab?.Invoke(recipe.Base) ?? PrefabManager.Instance.GetPrefab(recipe.Base);
+        var basePrefab = ForgeApi.ExtraPrefab?.Invoke(recipe.Base) ?? ForgeGame.GetPrefab(recipe.Base);
         if (basePrefab == null)
         {
             ForgeLog.Source.LogWarning($"{recipe.Id}: base prefab '{recipe.Base}' isn't in this Valheim version.");
@@ -236,17 +232,13 @@ internal sealed class ForgeRegistry
                     return false;
                 }
 
-                var custom = new CustomItem(recipe.Id, recipe.Base, new ItemConfig
-                {
-                    Name = recipe.Name,
-                    Description = recipe.Description,
-                    CraftingStation = GameNames.Station(recipe.Craft?.Station),
-                    MinStationLevel = recipe.Craft?.StationLevel ?? 1,
-                    Requirements = Requirements(recipe)
-                });
-                entry = new ForgeEntry(recipe, pack, custom.ItemPrefab);
+                if (Clone(recipe, basePrefab) is not { } clone)
+                    return false;
+                var spec = new ItemSpec { Station = GameNames.Station(recipe.Craft?.Station), MinStationLevel = recipe.Craft?.StationLevel ?? 1 };
+                spec.Costs.AddRange(Costs(recipe));
+                entry = new ForgeEntry(recipe, pack, clone);
                 Report(entry, ApplyAndBuild(entry), $"item from {recipe.Base}");
-                ItemManager.Instance.AddItem(custom);
+                ForgeGame.AddItem(clone, spec);
                 break;
             }
             case RecipeKind.Piece:
@@ -257,18 +249,18 @@ internal sealed class ForgeRegistry
                     return false;
                 }
 
-                var custom = new CustomPiece(recipe.Id, recipe.Base, new PieceConfig
+                if (Clone(recipe, basePrefab) is not { } clone)
+                    return false;
+                var spec = new PieceSpec
                 {
-                    Name = recipe.Name,
-                    Description = recipe.Description,
-                    PieceTable = GameNames.PieceTable(recipe.Craft?.Tool),
+                    Table = GameNames.PieceTable(recipe.Craft?.Tool),
                     Category = recipe.Craft?.Category,
-                    CraftingStation = GameNames.Station(recipe.Craft?.Station),
-                    Requirements = Requirements(recipe)
-                });
-                entry = new ForgeEntry(recipe, pack, custom.PiecePrefab);
+                    Station = GameNames.Station(recipe.Craft?.Station)
+                };
+                spec.Costs.AddRange(Costs(recipe));
+                entry = new ForgeEntry(recipe, pack, clone);
                 Report(entry, ApplyAndBuild(entry), $"piece from {recipe.Base}");
-                PieceManager.Instance.AddPiece(custom);
+                ForgeGame.AddPiece(clone, spec);
                 break;
             }
             case RecipeKind.Creature:
@@ -279,12 +271,13 @@ internal sealed class ForgeRegistry
                     return false;
                 }
 
-                // Jotunn clones under an inactive parent, so no Awake runs while components are swapped; AddPrefab puts the
+                // Cloned under an inactive parent, so no Awake runs while components are swapped; AddPrefab puts the
                 // clone in every ZNetScene, which is what makes it a network object that saves with the world.
-                var clone = PrefabManager.Instance.CreateClonedPrefab(recipe.Id, basePrefab);
+                if (Clone(recipe, basePrefab) is not { } clone)
+                    return false;
                 entry = new ForgeEntry(recipe, pack, clone);
                 Report(entry, ApplyAndBuild(entry), $"creature from {recipe.Base}");
-                PrefabManager.Instance.AddPrefab(clone);
+                ForgeGame.AddPrefab(clone);
                 break;
             }
             default:
@@ -353,19 +346,28 @@ internal sealed class ForgeRegistry
         }
     }
 
-    private RequirementConfig[] Requirements(ItemRecipe recipe)
+    private static GameObject? Clone(ItemRecipe recipe, GameObject basePrefab)
     {
-        var result = new List<RequirementConfig>();
+        var clone = ForgeGame.Clone(basePrefab, recipe.Id);
+        if (clone == null)
+            ForgeLog.Source.LogWarning($"{recipe.Id}: the name is already taken by another prefab (vanilla or another mod); pick another id.");
+        return clone;
+    }
+
+    /// <summary>The recipe's costs by item prefab name; names that match nothing are left out (with a warning).</summary>
+    private List<CostSpec> Costs(ItemRecipe recipe)
+    {
+        var result = new List<CostSpec>();
         foreach (var r in recipe.Craft?.Requirements ?? new List<Requirement>())
         {
             var item = ResolveItem(r.Item, out var note);
             if (note != null)
                 ForgeLog.Source.LogWarning($"{recipe.Id}: craft: {note}");
             if (item != null)
-                result.Add(new RequirementConfig(item, r.Amount, r.AmountPerLevel, r.Recover));
+                result.Add(new CostSpec(item, r.Amount, r.AmountPerLevel, r.Recover));
         }
 
-        return result.ToArray();
+        return result;
     }
 
     /// <summary>
@@ -379,7 +381,7 @@ internal sealed class ForgeRegistry
         name = name.Trim();
         if (name.Length == 0)
             return null;
-        if (_packIds.Contains(name) || PrefabManager.Instance.GetPrefab(name)?.GetComponent<ItemDrop>() != null)
+        if (_packIds.Contains(name) || ForgeGame.FindItem(name) != null)
             return name;
         if (_packNames.TryGetValue(name, out var id))
         {

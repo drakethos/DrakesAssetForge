@@ -197,7 +197,7 @@ public static class LiteCodeWriter
             CodeProjectWriter.WriteOnce(result, Path.Combine(folder, "environment.props"), CodeProjectWriter.EnvironmentProps(valheimPath, deployTo));
             CodeProjectWriter.WriteOnce(result, Path.Combine(folder, ".gitignore"), "bin/\nobj/\nenvironment.props\n*.user\n");
             CodeProjectWriter.WriteOnce(result, Path.Combine(folder, "README.md"), CodeProjectWriter.ReadPackFile(pack, "README.md") ?? ThunderstoreFiles.DefaultReadme(pack));
-            CodeProjectWriter.Write(result, Path.Combine(folder, "manifest.json"), ThunderstoreFiles.Manifest(pack, o.UseLibs ? ThunderstoreFiles.CodeModDependencies.Append(LiteOptions.LibsDependency) : ThunderstoreFiles.CodeModDependencies));
+            CodeProjectWriter.Write(result, Path.Combine(folder, "manifest.json"), ThunderstoreFiles.Manifest(pack, o.UseLibs ? ThunderstoreFiles.LiteDependencies.Append(LiteOptions.LibsDependency) : ThunderstoreFiles.LiteDependencies));
             CodeProjectWriter.CopyIfExists(pack, "CHANGELOG.md", folder, result);
             CodeProjectWriter.CopyIfExists(pack, "icon.png", folder, result);
         }

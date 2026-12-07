@@ -1,0 +1,15 @@
+{
+  // Jotunn's HeavyBuild alias, a stonecutter, and a pack item in a piece cost.
+  "id": "forge_test_wall",
+  "kind": "piece",
+  "base": "stone_wall_1x1",
+  "name": "Forge Test Wall",
+  "craft": {
+    "category": "HeavyBuild",
+    "station": "stonecutter",
+    "requirements": [
+      { "item": "Stone", "amount": 4 },
+      { "item": "forge_test_sword", "amount": 1 }
+    ]
+  }
+}

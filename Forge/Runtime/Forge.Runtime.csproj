@@ -18,26 +18,31 @@
 
   <!--
     Compile references. Locally they come from environment.props (your profile + Valheim install).
-    CI passes -p:ForgeRefsDir=<folder holding every DLL below> (Pfhoenix reference package + Jotunn).
+    CI passes -p:ForgeRefsDir=<folder holding every DLL below> (Pfhoenix reference package). No Jotunn: Forge talks to
+    the game itself (ForgeGame.cs), with Harmony from BepInEx.
   -->
   <PropertyGroup Condition="'$(ForgeRefsDir)' == ''">
     <ForgeBepInExDll>$(BepInExPath)\core\BepInEx.dll</ForgeBepInExDll>
-    <ForgeJotunnDll>$(BepInExPath)\plugins\ValheimModding-Jotunn\Jotunn.dll</ForgeJotunnDll>
+    <ForgeHarmonyDll>$(BepInExPath)\core\0Harmony.dll</ForgeHarmonyDll>
     <!-- Live 1.0 publicized refs locally, so signature drift fails at compile time. -->
     <ForgeValheimDll>$(PublicizedAssembliesPath)\assembly_valheim_publicized.dll</ForgeValheimDll>
     <ForgeManagedDir>$(CorlibPath)</ForgeManagedDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ForgeRefsDir)' != ''">
     <ForgeBepInExDll>$(ForgeRefsDir)\BepInEx.dll</ForgeBepInExDll>
-    <ForgeJotunnDll>$(ForgeRefsDir)\Jotunn.dll</ForgeJotunnDll>
+    <ForgeHarmonyDll>$(ForgeRefsDir)\0Harmony.dll</ForgeHarmonyDll>
     <ForgeValheimDll>$(ForgeRefsDir)\assembly_valheim.dll</ForgeValheimDll>
     <ForgeManagedDir>$(ForgeRefsDir)</ForgeManagedDir>
   </PropertyGroup>
 
   <ItemGroup>
     <Reference Include="BepInEx" HintPath="$(ForgeBepInExDll)" Private="false" />
-    <Reference Include="Jotunn" HintPath="$(ForgeJotunnDll)" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(ForgeHarmonyDll)" Private="false" />
     <Reference Include="assembly_valheim" HintPath="$(ForgeValheimDll)" Private="false" />
+    <!-- GetStableHashCode: the name hashes ZNetScene and ObjectDB key prefabs by. -->
+    <Reference Include="assembly_utils" HintPath="$(ForgeManagedDir)\assembly_utils.dll" Private="false" />
+    <!-- Valheim 1.0 loads creatures and many props on demand; Forge finds them by name in this catalog. -->
+    <Reference Include="SoftReferenceableAssets" HintPath="$(ForgeManagedDir)\SoftReferenceableAssets.dll" Private="false" />
     <Reference Include="UnityEngine" HintPath="$(ForgeManagedDir)\UnityEngine.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(ForgeManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ForgeManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
@@ -45,8 +50,6 @@
     <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(ForgeManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />
     <!-- look.collision. -->
     <Reference Include="UnityEngine.PhysicsModule" HintPath="$(ForgeManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
-    <!-- Needed to resolve Jotunn's AssetBundle overloads even though Forge never loads bundles. -->
-    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(ForgeManagedDir)\UnityEngine.AssetBundleModule.dll" Private="false" />
     <!-- Unity 6 modules are built against netstandard 2.1; net481 only ships the 2.0 facade. -->
     <Reference Include="netstandard" HintPath="$(ForgeManagedDir)\netstandard.dll" Private="false" />
   </ItemGroup>
@@ -56,7 +59,7 @@
     <ForgeThunderstoreAuthor>DrakeMods</ForgeThunderstoreAuthor>
     <ForgeThunderstoreName>DrakesForgeRuntime</ForgeThunderstoreName>
     <ForgeDescription>Loads Forge packs: Valheim items, pieces and reskins made with Drakes Asset Forge, built from your own game files. No asset bundles.</ForgeDescription>
-    <ForgeDependencies>denikson-BepInExPack_Valheim-5.4.2351;ValheimModding-Jotunn-2.30.2</ForgeDependencies>
+    <ForgeDependencies>denikson-BepInExPack_Valheim-5.4.2351</ForgeDependencies>
     <ForgeR2ModProfileModScript>$(MSBuildThisFileDirectory)..\..\..\build\scripts\Update-R2ModProfileMod.ps1</ForgeR2ModProfileModScript>
   </PropertyGroup>
 

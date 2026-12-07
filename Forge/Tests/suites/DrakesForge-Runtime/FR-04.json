@@ -1,0 +1,17 @@
+{
+  "name": "FR-04 crafting with Forge recipes at a workbench, paying real costs",
+  "description": "The sword is crafted from Wood + Stone; then the knife from the sword (a pack item as an ingredient) + Resin.",
+  "steps": [
+    { "do": "spawn", "prefab": "piece_workbench", "dz": 3, "as": "bench" },
+    { "do": "give", "materialsFor": "forge_test_sword" },
+    { "do": "craft", "prefab": "forge_test_sword", "station": "bench", "free": false },
+    { "do": "check", "check": "hasItem", "prefab": "forge_test_sword", "label": "sword crafted" },
+    { "do": "check", "check": "noItem", "prefab": "Wood", "label": "its Wood was paid" },
+    { "do": "check", "check": "noItem", "prefab": "Stone", "label": "its Stone was paid" },
+    { "do": "give", "prefab": "Resin", "count": 1 },
+    { "do": "craft", "prefab": "forge_test_knife", "station": "bench", "free": false },
+    { "do": "check", "check": "hasItem", "prefab": "forge_test_knife", "label": "knife crafted" },
+    { "do": "check", "check": "noItem", "prefab": "forge_test_sword", "label": "the sword went into the knife" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

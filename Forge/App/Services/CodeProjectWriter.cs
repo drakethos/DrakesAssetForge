@@ -185,7 +185,6 @@ public static class CodeProjectWriter
         /// Created once by Drakes Asset Forge; it's yours to change.
         /// </summary>
         [BepInPlugin(Guid, Name, Version)]
-        [BepInDependency("com.jotunn.jotunn")]
         public sealed class {{name}}Plugin : BaseUnityPlugin
         {
             public const string Guid = "{{author.ToLowerInvariant()}}.{{name.ToLowerInvariant()}}";
@@ -227,12 +226,12 @@ public static class CodeProjectWriter
 
           <ItemGroup>
             <Reference Include="BepInEx" HintPath="$(BepInExPath)\core\BepInEx.dll" Private="false" />
-            <Reference Include="Jotunn" HintPath="$(BepInExPath)\plugins\ValheimModding-Jotunn\Jotunn.dll" Private="false" />
+            <Reference Include="0Harmony" HintPath="$(BepInExPath)\core\0Harmony.dll" Private="false" />
             <Reference Include="assembly_valheim" HintPath="$(ValheimAssembly)" Private="false" />
+            <Reference Include="assembly_utils" HintPath="$(ManagedPath)\assembly_utils.dll" Private="false" />
             <Reference Include="UnityEngine" HintPath="$(ManagedPath)\UnityEngine.dll" Private="false" />
             <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedPath)\UnityEngine.CoreModule.dll" Private="false" />
             <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedPath)\UnityEngine.ImageConversionModule.dll" Private="false" />
-            <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(ManagedPath)\UnityEngine.AssetBundleModule.dll" Private="false" />
             <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(ManagedPath)\UnityEngine.ParticleSystemModule.dll" Private="false" />
             <Reference Include="UnityEngine.PhysicsModule" HintPath="$(ManagedPath)\UnityEngine.PhysicsModule.dll" Private="false" />
             <!-- Unity 6 modules target netstandard 2.1; net481 only has the 2.0 facade. -->
@@ -287,7 +286,7 @@ public static class CodeProjectWriter
               <!-- This machine's paths. Not committed (see .gitignore). -->
               <PropertyGroup>
                 <ValheimPath>{valheimPath ?? DrakesForge.Valheim.ValheimInstall.DefaultSteamPath()}</ValheimPath>
-                <!-- Mod-manager profile with BepInEx + Jotunn: references come from here and builds deploy here. -->
+                <!-- Mod-manager profile with BepInEx: references come from here and builds deploy here. -->
                 <ProfilePath>{profile}</ProfilePath>
               </PropertyGroup>
             </Project>
@@ -316,10 +315,10 @@ public static class CodeProjectWriter
         </ItemGroup>
         ```
 
-        3. References Forge needs (most mods have them): BepInEx, Jotunn, assembly_valheim (publicized),
-           UnityEngine, UnityEngine.CoreModule, UnityEngine.ImageConversionModule, UnityEngine.AssetBundleModule,
-           UnityEngine.ParticleSystemModule,
-           and Valheim's `netstandard.dll` from valheim_Data\Managed.
+        3. References Forge needs (most mods have them): BepInEx, 0Harmony (BepInEx\core), assembly_valheim (publicized),
+           assembly_utils, UnityEngine, UnityEngine.CoreModule, UnityEngine.ImageConversionModule,
+           UnityEngine.ParticleSystemModule, UnityEngine.PhysicsModule,
+           and Valheim's `netstandard.dll` from valheim_Data\Managed. Forge needs no Jotunn.
 
         Ship the `Pack` folder next to `{{name}}`'s DLL. No Forge Runtime dependency is needed.
         """;
@@ -387,8 +386,14 @@ public static class ThunderstoreFiles
     // Packs can use sprites, effects and component changes, which need Forge Runtime 0.2.
     public const string ForgeRuntimeDependency = "DrakeMods-DrakesForgeRuntime-0.3.0";
     public const string JotunnDependency = "ValheimModding-Jotunn-2.30.2";
-    public static readonly string[] DataPackDependencies = { ForgeRuntimeDependency, JotunnDependency };
-    public static readonly string[] CodeModDependencies = { JotunnDependency };
+    /// <summary>A data pack needs only Forge Runtime (which needs only BepInEx).</summary>
+    public static readonly string[] DataPackDependencies = { ForgeRuntimeDependency };
+    /// <summary>The BepInEx pack Forge Runtime itself depends on.</summary>
+    public const string BepInExDependency = "denikson-BepInExPack_Valheim-5.4.2351";
+    /// <summary>A C# mod with Forge compiled in needs nothing beyond BepInEx.</summary>
+    public static readonly string[] CodeModDependencies = { BepInExDependency };
+    /// <summary>The plain C# export is Jotunn code on purpose (for Jotunn mods), so it keeps Jotunn.</summary>
+    public static readonly string[] LiteDependencies = { JotunnDependency };
 
     public static string Manifest(PackProject pack, IEnumerable<string> dependencies)
     {

@@ -1,0 +1,23 @@
+{
+  "name": "FR-07 log out and back in: still registered once, and still works",
+  "description": "A second main menu and a second world load run every registration again; nothing may double, and saved pieces come back.",
+  "steps": [
+    { "do": "place", "prefab": "forge_test_floor", "dz": 3, "as": "savedFloor", "keep": true },
+    { "do": "relog" },
+    { "do": "check", "check": "objectNear", "target": "savedFloor", "radius": 6, "label": "the floor was saved with the world" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "expect": "costs=Wood:2,Stone:1;db=1;drop=self;layer=item;lvl=1;name=Forge Test Sword;recipes=1;station=piece_workbench;zns=1", "label": "sword registered once after relog" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_floor" }, "contains": "costs=Wood:3;db=0;inTable=1;", "label": "floor in the table once after relog" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_wall" }, "contains": "inTable=1;", "label": "wall in the table once after relog" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_boar" }, "contains": "zns=1", "label": "creature registered after relog" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "KnifeFlint" }, "contains": "db=1;", "label": "reskinned knife still once" },
+    { "do": "spawn", "prefab": "piece_workbench", "dz": 3, "dx": 3, "as": "bench" },
+    { "do": "give", "materialsFor": "forge_test_sword" },
+    { "do": "craft", "prefab": "forge_test_sword", "station": "bench", "free": false },
+    { "do": "check", "check": "hasItem", "prefab": "forge_test_sword", "label": "crafting works after relog" },
+    { "do": "spawn", "prefab": "forge_test_boar", "dz": 6, "as": "boar" },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_boar", "radius": 12, "label": "creature spawns after relog" },
+    { "do": "destroy", "target": "boar" },
+    { "do": "destroy", "target": "savedFloor" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

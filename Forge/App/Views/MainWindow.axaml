@@ -141,7 +141,6 @@
                                                 <TextBlock Text="{Binding Folder}" Classes="mono" TextTrimming="CharacterEllipsis" />
                                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                                     <TextBlock Text="{Binding RuntimeText}" FontSize="12" Foreground="{Binding RuntimeOk, Converter={x:Static views:Converters.CheckBrush}}" />
-                                                    <TextBlock Text="{Binding JotunnText}" FontSize="12" Foreground="{Binding JotunnOk, Converter={x:Static views:Converters.CheckBrush}}" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

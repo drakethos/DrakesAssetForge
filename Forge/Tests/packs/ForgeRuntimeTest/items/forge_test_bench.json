@@ -1,0 +1,8 @@
+{
+  // No costs or station: the base's are kept.
+  "id": "forge_test_bench",
+  "kind": "piece",
+  "base": "piece_bench01",
+  "name": "Forge Test Bench",
+  "craft": { "category": "Furniture" }
+}

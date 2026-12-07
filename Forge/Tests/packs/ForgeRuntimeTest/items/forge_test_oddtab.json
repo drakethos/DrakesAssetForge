@@ -1,0 +1,11 @@
+{
+  // A tab Valheim doesn't have: keeps the base's tab (with a warning in the log).
+  "id": "forge_test_oddtab",
+  "kind": "piece",
+  "base": "woodwall",
+  "name": "Forge Test Odd Tab",
+  "craft": {
+    "category": "MyCustomTab",
+    "requirements": [ { "item": "Wood", "amount": 1 } ]
+  }
+}

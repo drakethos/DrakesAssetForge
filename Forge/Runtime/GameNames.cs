@@ -1,4 +1,3 @@
-using Jotunn.Configs;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
@@ -15,6 +14,12 @@ internal static class GameNames
     public const string PartsChild = "forge_parts";
     public const string CollisionChild = "forge_collision";
 
+    // Valheim's prefab names for stations and build tools (the values Jotunn's CraftingStations / PieceTables used).
+    public const string HammerTable = "_HammerPieceTable";
+    public const string HoeTable = "_HoePieceTable";
+    public const string CultivatorTable = "_CultivatorPieceTable";
+    public const string FeasterTable = "_FeasterPieceTable";
+
     public static string? Station(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -22,18 +27,18 @@ internal static class GameNames
         switch (name!.Trim().ToLowerInvariant())
         {
             case "none": return null;
-            case "workbench": return CraftingStations.Workbench;
-            case "forge": return CraftingStations.Forge;
-            case "stonecutter": return CraftingStations.Stonecutter;
-            case "cauldron": return CraftingStations.Cauldron;
+            case "workbench": return "piece_workbench";
+            case "forge": return "forge";
+            case "stonecutter": return "piece_stonecutter";
+            case "cauldron": return "piece_cauldron";
             case "artisan":
-            case "artisantable": return CraftingStations.ArtisanTable;
-            case "blackforge": return CraftingStations.BlackForge;
+            case "artisantable": return "piece_artisanstation";
+            case "blackforge": return "blackforge";
             case "galdr":
-            case "galdrtable": return CraftingStations.GaldrTable;
-            case "meadketill": return CraftingStations.MeadKetill;
+            case "galdrtable": return "piece_magetable";
+            case "meadketill": return "piece_MeadCauldron";
             case "preptable":
-            case "foodpreparationtable": return CraftingStations.FoodPreparationTable;
+            case "foodpreparationtable": return "piece_preptable";
             default: return name;
         }
     }
@@ -44,10 +49,11 @@ internal static class GameNames
         {
             case null:
             case "":
-            case "hammer": return PieceTables.Hammer;
-            case "hoe": return PieceTables.Hoe;
-            case "cultivator": return PieceTables.Cultivator;
-            case "servingtray": return PieceTables.ServingTray;
+            case "hammer": return HammerTable;
+            case "hoe": return HoeTable;
+            case "cultivator": return CultivatorTable;
+            case "servingtray":
+            case "feaster": return FeasterTable;
             default: return name!;
         }
     }

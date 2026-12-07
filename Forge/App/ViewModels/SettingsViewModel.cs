@@ -20,11 +20,9 @@ public sealed partial class PushTargetRow : ObservableObject
     public string Label => Target.Label;
     public string Folder => Target.Folder;
     public string RuntimeText => Target.HasRuntime ? "Forge Runtime ✓" : "Forge Runtime missing";
-    public string JotunnText => Target.HasJotunn ? "Jotunn ✓" : "Jotunn missing";
     public bool RuntimeOk => Target.HasRuntime;
-    public bool JotunnOk => Target.HasJotunn;
     /// <summary>Has everything a pushed pack needs, so it's worth listing before the rest.</summary>
-    public bool IsReady => Target.HasRuntime && Target.HasJotunn;
+    public bool IsReady => Target.HasRuntime;
     public bool CanInstallRuntime => !Target.HasRuntime && PushTargets.BundledRuntime() != null;
 
     [ObservableProperty] private bool _isSelected;
@@ -121,9 +119,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Destination));
         RefreshList();
         UpdateDuplicates();
-        Note = !row.Target.HasRuntime
-            ? "Forge Runtime isn't in this profile, so pushed packs won't load. Install it below (Jotunn is needed too)."
-            : row.Target.HasJotunn ? "" : "Jotunn isn't in this profile; install it with your mod manager.";
+        Note = row.Target.HasRuntime ? "" : "Forge Runtime isn't in this profile, so pushed packs won't load. Install it below.";
     }
 
     [RelayCommand]

@@ -1,0 +1,15 @@
+{
+  // Costs another pack item by its display name (resolved to the id), a bogus item (left out) and a vanilla one.
+  "id": "forge_test_knife",
+  "kind": "item",
+  "base": "KnifeFlint",
+  "name": "Forge Test Knife",
+  "craft": {
+    "station": "workbench",
+    "requirements": [
+      { "item": "Forge Test Sword", "amount": 1 },
+      { "item": "NotARealItem", "amount": 3 },
+      { "item": "Resin", "amount": 1 }
+    ]
+  }
+}

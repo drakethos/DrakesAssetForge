@@ -1,0 +1,20 @@
+{
+  "name": "FR-06 building Forge pieces",
+  "description": "The floor and bench go down from the hammer; the wall is paid for at a stonecutter (Stone + a Forge sword).",
+  "steps": [
+    { "do": "place", "prefab": "forge_test_floor", "dz": 3, "as": "floor" },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_floor", "radius": 8, "label": "floor placed" },
+    { "do": "place", "prefab": "forge_test_bench", "dz": 3, "dx": 3, "as": "bench" },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_bench", "radius": 8, "label": "bench placed" },
+    { "do": "spawn", "prefab": "piece_stonecutter", "dz": 6, "dx": -4, "as": "cutter" },
+    { "do": "give", "materialsFor": "forge_test_wall" },
+    { "do": "place", "prefab": "forge_test_wall", "dz": 4, "dx": -2, "free": false, "as": "wall" },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_wall", "radius": 10, "label": "wall placed" },
+    { "do": "check", "check": "noItem", "prefab": "forge_test_sword", "label": "the wall cost its sword" },
+    { "do": "screenshot", "label": "Forge pieces" },
+    { "do": "destroy", "target": "floor" },
+    { "do": "destroy", "target": "bench" },
+    { "do": "destroy", "target": "wall" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

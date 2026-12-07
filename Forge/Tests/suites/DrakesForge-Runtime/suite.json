@@ -1,0 +1,11 @@
+// Forge Runtime without Jotunn: registration of new items, pieces and creatures with the game itself (ForgeGame),
+// crafting and building with them, a full log out / log in, and hot reload. Needs the ForgeRuntimeTest and
+// ForgeRuntimeTest2 packs (Forge/Tests/packs) in the Forge push folder, and a Debug Forge Runtime (test hooks).
+// Run it in a profile with Jotunn (coexistence) and in one without (independence).
+{
+  "name": "DrakesForge-Runtime",
+  "description": "Forge registers items, recipes, pieces and creatures itself (no Jotunn) and they work in game, survive a relog and hot-reload.",
+  "requireMods": [ { "guid": "com.drakemods.forgeruntime", "minVersion": "0.4.0" } ],
+  "setup": { "timeOfDay": 0.5, "freezeTime": 1, "god": 1 },
+  "resetBetweenTests": true
+}

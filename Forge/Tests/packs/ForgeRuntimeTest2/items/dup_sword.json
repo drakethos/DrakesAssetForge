@@ -1,0 +1,6 @@
+{
+  "id": "forge_test_sword",
+  "kind": "item",
+  "base": "KnifeFlint",
+  "name": "Duplicate Sword (must not win)"
+}

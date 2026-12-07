@@ -1,0 +1,6 @@
+{
+  "id": "forge_test_boar",
+  "kind": "creature",
+  "base": "Boar",
+  "name": "Forge Test Boar"
+}

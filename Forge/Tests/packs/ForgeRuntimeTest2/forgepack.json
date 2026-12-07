@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "ForgeRuntimeTest2",
+  "name": "Forge Runtime Test 2",
+  "version": "1.0.0",
+  "author": "DrakeMods",
+  "description": "Second test pack: an id another pack already defines, and a vanilla prefab name. Both must be skipped."
+}

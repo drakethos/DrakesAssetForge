@@ -105,11 +105,11 @@ No .NET install needed.
 
 **Hexium / Gale:** install the **`DrakeMods-DrakesAssetForge`** package (exe + icon + modpack-style
 dependencies). Gale puts it under `BepInEx/plugins/DrakeMods-DrakesAssetForge/` — run `DrakesAssetForge.exe`
-from there. The package pulls **Forge Runtime** and Jotunn. Same zip is attached to the GitHub Release as
+from there. The package pulls **Forge Runtime** (no Jotunn needed). Same zip is attached to the GitHub Release as
 `DrakeMods-DrakesAssetForge-<version>.zip` for "Import local mod".
 
-You need Valheim installed (the app reads it; it never changes it) and a mod-manager profile with BepInEx and
-Jotunn to test in. ⚙ Settings can install Forge Runtime into that profile for you.
+You need Valheim installed (the app reads it; it never changes it) and a mod-manager profile with BepInEx to
+test in (Jotunn isn't needed). ⚙ Settings can install Forge Runtime into that profile for you.
 
 ## Forge Runtime
 
@@ -126,7 +126,7 @@ dotnet test Forge/Format.Tests
 ```
 
 Building `Forge/Runtime` needs game references: locally from `environment.props` (Valheim path + your mod profile;
-see [Forge/README.md](Forge/README.md)), in CI from the Pfhoenix reference package + Jotunn (`-p:ForgeRefsDir=…`).
+see [Forge/README.md](Forge/README.md)), in CI from the Pfhoenix reference package (`-p:ForgeRefsDir=…`). Forge Runtime doesn't use Jotunn.
 
 | Folder | |
 |---|---|

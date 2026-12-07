@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "ForgeRuntimeTest",
+  "name": "Forge Runtime Test",
+  "version": "1.0.0",
+  "author": "DrakeMods",
+  "description": "Test pack for the DrakesForge-Runtime TestLab suite: every way Forge registers things with the game."
+}

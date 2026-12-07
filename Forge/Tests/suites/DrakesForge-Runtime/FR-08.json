@@ -1,0 +1,18 @@
+{
+  "name": "FR-08 hot reload changes a recipe's and a piece's cost in the running game",
+  "description": "Rewrites the pack files in the push folder, waits for Forge to reload, checks the new costs, then puts the files back.",
+  "steps": [
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_sword.json", "text": "{ \"id\": \"forge_test_sword\", \"kind\": \"item\", \"base\": \"SwordBronze\", \"name\": \"Forge Test Sword\", \"craft\": { \"station\": \"workbench\", \"requirements\": [ { \"item\": \"Wood\", \"amount\": 5 } ] } }" } },
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_floor.json", "text": "{ \"id\": \"forge_test_floor\", \"kind\": \"piece\", \"base\": \"wood_floor_1x1\", \"name\": \"Forge Test Floor\", \"craft\": { \"tool\": \"Hammer\", \"category\": \"Building\", \"station\": \"workbench\", \"requirements\": [ { \"item\": \"Wood\", \"amount\": 7 } ] } }" } },
+    { "do": "wait", "seconds": 5 },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "contains": "costs=Wood:5;db=1;", "label": "sword recipe cost reloaded" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "contains": "recipes=1;", "label": "still one recipe" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_floor" }, "contains": "costs=Wood:7;db=0;inTable=1;", "label": "floor cost reloaded" },
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_sword.json", "text": "{ \"id\": \"forge_test_sword\", \"kind\": \"item\", \"base\": \"SwordBronze\", \"name\": \"Forge Test Sword\", \"craft\": { \"station\": \"workbench\", \"stationLevel\": 1, \"requirements\": [ { \"item\": \"Wood\", \"amount\": 2 }, { \"item\": \"Stone\", \"amount\": 1 } ] } }" } },
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_floor.json", "text": "{ \"id\": \"forge_test_floor\", \"kind\": \"piece\", \"base\": \"wood_floor_1x1\", \"name\": \"Forge Test Floor\", \"craft\": { \"tool\": \"Hammer\", \"category\": \"Building\", \"station\": \"workbench\", \"requirements\": [ { \"item\": \"Wood\", \"amount\": 3 } ] } }" } },
+    { "do": "wait", "seconds": 5 },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "contains": "costs=Wood:2,Stone:1;", "label": "sword cost back" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_floor" }, "contains": "costs=Wood:3;", "label": "floor cost back" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

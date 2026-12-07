@@ -20,7 +20,6 @@ permissions:
 
 env:
   PFHOENIX_VERSION: "1.0.23"
-  JOTUNN_VERSION: "2.30.2"
   BEPINEXPACK: "denikson-BepInExPack_Valheim-5.4.2351"
 
 jobs:
@@ -59,7 +58,7 @@ jobs:
           if ($version -ne $project) { Write-Error "Tag ${{ github.ref_name }} doesn't match Forge.App.csproj <Version>$project</Version>"; exit 1 }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Stage game references (Pfhoenix + Jotunn)
+      - name: Stage game references (Pfhoenix)
         run: ./.github/scripts/stage-refs.ps1
 
       # The app bundles Forge Runtime (Settings → Install Forge Runtime) and its source (C# mod export).
@@ -107,8 +106,7 @@ jobs:
             website_url = "https://github.com/${{ github.repository }}"
             description = $description
             dependencies = @(
-              "DrakeMods-DrakesForgeRuntime-$runtimeVersion",
-              "ValheimModding-Jotunn-$env:JOTUNN_VERSION"
+              "DrakeMods-DrakesForgeRuntime-$runtimeVersion"
             )
           } | ConvertTo-Json | Set-Content pkg-app/manifest.json -Encoding utf8NoBOM
           $zip = "DrakeMods-DrakesAssetForge-$version.zip"
@@ -136,7 +134,7 @@ jobs:
             ### Hexium / Gale (exe + icon + modpack package)
             Import **`${{ steps.hexium.outputs.zip }}`** (or install from Hexium when published).
             Gale places it under `BepInEx/plugins/DrakeMods-DrakesAssetForge/` — run `DrakesAssetForge.exe` from there.
-            The package depends on **Forge Runtime** + Jotunn so the profile is ready for push/test.
+            The package depends on **Forge Runtime** (no Jotunn needed) so the profile is ready for push/test.
             Categories: **Tools**, **Modpack**, **Valheim 1.0**.
 
             See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md).
@@ -206,7 +204,7 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Stage game references (Pfhoenix + Jotunn)
+      - name: Stage game references (Pfhoenix)
         run: ./.github/scripts/stage-refs.ps1
 
       - name: Build
@@ -225,7 +223,7 @@ jobs:
             version_number = $version
             website_url = "https://github.com/${{ github.repository }}"
             description = $description
-            dependencies = @("$env:BEPINEXPACK", "ValheimModding-Jotunn-$env:JOTUNN_VERSION")
+            dependencies = @("$env:BEPINEXPACK")
           } | ConvertTo-Json | Set-Content pkg/manifest.json -Encoding utf8NoBOM
           $zip = "DrakeMods-DrakesForgeRuntime-$version.zip"
           python -c "import shutil; shutil.make_archive('DrakeMods-DrakesForgeRuntime-$version', 'zip', 'pkg')"
@@ -243,7 +241,7 @@ jobs:
           body: |
             ## Drakes Forge Runtime ${{ steps.ver.outputs.version }}
 
-            The BepInEx mod that loads Forge data packs. Requires Jotunn.
+            The BepInEx mod that loads Forge data packs. Needs only BepInEx (no Jotunn).
 
             Import the zip in **Gale**, **r2modman** or **Thunderstore Mod Manager** ("Import local mod"),
             or extract into `BepInEx/plugins/DrakeMods-DrakesForgeRuntime/`.

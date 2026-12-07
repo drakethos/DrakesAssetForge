@@ -19,4 +19,4 @@ Install this and the pack you want. That's it. Packs installed under `BepInEx/pl
 - Packs in the app's push folder hot-reload while the game runs: look, settings, snap points and costs update live.
 - A pack exported as a **C# mod** compiles Forge into the mod itself and doesn't need this runtime.
 
-Requires Jotunn.
+Needs only BepInEx: no Jotunn.

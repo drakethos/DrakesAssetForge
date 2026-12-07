@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DrakesForge.Format;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
@@ -166,7 +165,7 @@ internal static class LookApplier
             return;
         }
 
-        var source = PrefabManager.Instance.GetPrefab(mesh.Prefab);
+        var source = ForgeGame.GetPrefab(mesh.Prefab!);
         if (source == null)
         {
             warnings.Add($"look.mesh.prefab '{mesh.Prefab}' not found");
@@ -351,8 +350,8 @@ internal static class LookApplier
     private static Material? ResolveArmorSource(MaterialOverride ov, List<string> warnings)
     {
         if (ov.FromPrefab == null)
-            return ov.FromMaterial != null ? PrefabManager.Cache.GetPrefab<Material>(ov.FromMaterial) : null;
-        var prefab = PrefabManager.Instance.GetPrefab(ov.FromPrefab);
+            return ov.FromMaterial != null ? ForgeGame.Find<Material>(ov.FromMaterial) : null;
+        var prefab = ForgeGame.GetPrefab(ov.FromPrefab);
         var material = prefab != null ? LookBaseline.OriginalArmorMaterial(prefab) : null;
         if (material == null)
             warnings.Add($"'{ov.FromPrefab}' has no body armour material to borrow");
@@ -363,7 +362,7 @@ internal static class LookApplier
     {
         if (ov.FromPrefab != null)
         {
-            var prefab = PrefabManager.Instance.GetPrefab(ov.FromPrefab);
+            var prefab = ForgeGame.GetPrefab(ov.FromPrefab);
             if (prefab == null)
             {
                 warnings.Add($"material source prefab '{ov.FromPrefab}' not found");
@@ -382,7 +381,7 @@ internal static class LookApplier
 
         if (ov.FromMaterial != null)
         {
-            var material = PrefabManager.Cache.GetPrefab<Material>(ov.FromMaterial);
+            var material = ForgeGame.Find<Material>(ov.FromMaterial);
             if (material == null)
                 warnings.Add($"material '{ov.FromMaterial}' not found");
             return material;
@@ -425,7 +424,7 @@ internal static class LookApplier
     /// <summary>Borrows another prefab's icon (look.iconFrom): the same sprite Valheim shows for it.</summary>
     private static void ApplyIconFrom(GameObject prefab, string sourceName, List<string> warnings)
     {
-        var source = PrefabManager.Instance.GetPrefab(sourceName);
+        var source = ForgeGame.GetPrefab(sourceName);
         if (source == null)
         {
             warnings.Add($"look.iconFrom '{sourceName}' not found");

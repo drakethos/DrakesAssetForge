@@ -67,8 +67,8 @@ The app runs in four steps, shown as tabs at the top:
 
 ## Install (Gale / Hexium)
 
-1. Install this **Tools** package into a Valheim profile. BepInEx and Jotunn come with the usual
-   setup; **Forge Runtime** is listed as a dependency so push and test work in that profile.
+1. Install this **Tools** package into a Valheim profile. BepInEx comes with the usual setup (Jotunn isn't
+   needed); **Forge Runtime** is listed as a dependency so push and test work in that profile.
 2. Open the profile folder → `BepInEx/plugins/DrakeMods-DrakesAssetForgeTool/`.
 3. Run **`DrakesAssetForge.exe`**. Keep **`DrakesAssetForge.pdb`** next to the exe.
 4. In ⚙ **Settings**, point the app at Valheim and at this same mod-manager profile. Settings can

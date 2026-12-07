@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
@@ -28,15 +27,15 @@ public sealed class ForgePart
 public static class ForgeApi
 {
     /// <summary>
-    /// Optional: finds a recipe's base prefab before Jotunn does. For a host mod whose own prefabs (made at the main
-    /// menu, before ZNetScene exists) Jotunn's prefab cache can't see, so a reskin of them can be built there.
+    /// Optional: finds a recipe's base prefab before Forge does. For a host mod whose own prefabs (made at the main
+    /// menu, before ZNetScene exists) Forge's lookup can't see, so a reskin of them can be built there.
     /// </summary>
     public static Func<string, GameObject?>? ExtraPrefab { get; set; }
 
     /// <summary>The material slots of a vanilla prefab, in recipe slot order, with their original names.</summary>
     public static IReadOnlyList<ForgePart> PartsOf(string prefabName)
     {
-        var prefab = PrefabManager.Instance.GetPrefab(prefabName);
+        var prefab = ForgeGame.GetPrefab(prefabName);
         return prefab == null ? new List<ForgePart>() : PartsOf(prefab);
     }
 

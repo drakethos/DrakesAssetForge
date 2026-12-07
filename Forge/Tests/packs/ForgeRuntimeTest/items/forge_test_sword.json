@@ -1,0 +1,14 @@
+{
+  "id": "forge_test_sword",
+  "kind": "item",
+  "base": "SwordBronze",
+  "name": "Forge Test Sword",
+  "craft": {
+    "station": "workbench",
+    "stationLevel": 1,
+    "requirements": [
+      { "item": "Wood", "amount": 2 },
+      { "item": "Stone", "amount": 1 }
+    ]
+  }
+}

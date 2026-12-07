@@ -65,8 +65,8 @@ public sealed partial class PublishViewModel : ObservableObject
     public string DependencyText => Output switch
     {
         "zip" => "Players need: " + string.Join(", ", ThunderstoreFiles.DataPackDependencies),
-        "plain" => "Players need: " + string.Join(", ", ThunderstoreFiles.CodeModDependencies) + " (plain C#, no Forge at all)",
-        _ => "Players need: " + string.Join(", ", ThunderstoreFiles.CodeModDependencies) + " (Forge is compiled into your mod)"
+        "plain" => "Players need: " + string.Join(", ", ThunderstoreFiles.LiteDependencies) + " (plain C# for Jotunn mods, no Forge at all)",
+        _ => "Players need: " + string.Join(", ", ThunderstoreFiles.CodeModDependencies) + " (Forge is compiled into your mod, no Jotunn)"
     };
 
     partial void OnOutputChanged(string? oldValue, string newValue)

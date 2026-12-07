@@ -1,0 +1,15 @@
+{
+  "name": "FR-05 Forge prefabs spawn in the world",
+  "description": "The new item lies on the ground, the new creature walks, both as network objects.",
+  "steps": [
+    // Far enough that the player doesn't auto-pick it up.
+    { "do": "spawn", "prefab": "forge_test_sword", "dz": 5, "as": "droppedSword" },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_sword", "radius": 8, "label": "item spawned" },
+    { "do": "spawn", "prefab": "forge_test_boar", "dz": 6, "as": "boar" },
+    { "do": "wait", "seconds": 1 },
+    { "do": "check", "check": "objectNear", "prefab": "forge_test_boar", "radius": 12, "label": "creature spawned" },
+    { "do": "screenshot", "label": "Forge test sword and boar" },
+    { "do": "destroy", "target": "boar" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

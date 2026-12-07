@@ -1,0 +1,11 @@
+{
+  "name": "FR-01 new items are in ZNetScene and ObjectDB once, with their recipes",
+  "description": "forge_test_sword: workbench recipe, Wood 2 + Stone 1, drops itself. forge_test_knife: cost by display name resolved to the id, the bogus item left out. forge_test_nocraft: registered, no recipe.",
+  "steps": [
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "expect": "costs=Wood:2,Stone:1;db=1;drop=self;layer=item;lvl=1;name=Forge Test Sword;recipes=1;station=piece_workbench;zns=1", "label": "sword fully registered" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_knife" }, "contains": "costs=forge_test_sword:1,Resin:1;db=1;drop=self;", "label": "knife: display-name cost resolved, bogus item left out" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_knife" }, "contains": "recipes=1;station=piece_workbench;zns=1", "label": "knife: one recipe at the workbench" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_nocraft" }, "contains": "db=1;drop=self;layer=item;name=Forge Test Uncraftable;recipes=0;zns=1", "label": "uncraftable item registered without a recipe" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

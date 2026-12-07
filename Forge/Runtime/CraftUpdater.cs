@@ -1,12 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
 
 /// <summary>
-/// Hot reload of costs and stations. At launch Jotunn builds these from the configs; afterwards
+/// Hot reload of costs and stations. At launch <see cref="ForgeGame"/> builds these from the recipe; afterwards
 /// they live on Piece.m_resources and the ObjectDB Recipe, so reload edits those directly.
 /// </summary>
 internal static class CraftUpdater
@@ -51,7 +50,8 @@ internal static class CraftUpdater
             return;
         }
 
-        var recipe = ObjectDB.instance.m_recipes.FirstOrDefault(r => r != null && r.m_item != null && r.m_item.name == entry.Prefab.name);
+        var recipe = ForgeGame.RecipeOf(entry.Prefab) ??
+                     ObjectDB.instance.m_recipes.FirstOrDefault(r => r != null && r.m_item != null && r.m_item.name == entry.Prefab.name);
         if (recipe == null)
         {
             warnings.Add("craft: no recipe was registered at launch (restart to add one)");
@@ -67,7 +67,7 @@ internal static class CraftUpdater
     {
         if (prefabName == null)
             return null;
-        var station = PrefabManager.Instance.GetPrefab(prefabName)?.GetComponent<CraftingStation>();
+        var station = ForgeGame.FindStation(prefabName);
         if (station == null)
             warnings.Add($"craft: no crafting station '{prefabName}'");
         return station;

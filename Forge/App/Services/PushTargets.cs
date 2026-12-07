@@ -17,7 +17,6 @@ public sealed class PushTarget
     public string? LabelOverride { get; init; }
     public string Label => LabelOverride ?? (IsDevFolder ? "Forge dev folder" : $"{Manager} · {Profile}");
     public bool HasRuntime => IsDevFolder || ContainsFile(Folder, "DrakesForgeRuntime.dll");
-    public bool HasJotunn => IsDevFolder || ContainsFile(Folder, "Jotunn.dll");
 
     /// <summary>Where a pack lands: Author-Id like a Thunderstore install, so it matches the published zip.</summary>
     public string PackFolder(ForgePack manifest)

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using DrakesForge.Format;
 using DrakesForge.Format.Json;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace DrakesForge.Runtime;
@@ -191,7 +190,7 @@ internal static class FieldSetter
             var name = value.AsString() ?? throw Mismatch(value, type);
             if (name.Length == 0)
                 return null;
-            var prefab = PrefabManager.Instance.GetPrefab(name) ?? throw new FormatException($"no prefab named '{name}'");
+            var prefab = ForgeGame.GetPrefab(name) ?? throw new FormatException($"no prefab named '{name}'");
             if (type == typeof(GameObject))
                 return prefab;
             return prefab.GetComponent(type) ?? throw new FormatException($"prefab '{name}' has no {type.Name}");

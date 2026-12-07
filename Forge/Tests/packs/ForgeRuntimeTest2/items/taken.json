@@ -1,0 +1,6 @@
+{
+  "id": "SwordIron",
+  "kind": "item",
+  "base": "SwordBronze",
+  "name": "Stolen Iron Sword (must not exist)"
+}

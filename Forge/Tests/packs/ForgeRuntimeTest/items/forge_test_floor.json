@@ -1,0 +1,12 @@
+{
+  "id": "forge_test_floor",
+  "kind": "piece",
+  "base": "wood_floor_1x1",
+  "name": "Forge Test Floor",
+  "craft": {
+    "tool": "Hammer",
+    "category": "Building",
+    "station": "workbench",
+    "requirements": [ { "item": "Wood", "amount": 3 } ]
+  }
+}

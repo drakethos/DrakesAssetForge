@@ -5,6 +5,14 @@ Two things release from this repo, each with its own version and tag:
 - **Drakes Asset Forge** (the desktop app): tags `app-v*`
 - **Drakes Forge Runtime** (the BepInEx mod packs need): tags `runtime-v*`, changelog in [Forge/Runtime/thunderstore/CHANGELOG.md](Forge/Runtime/thunderstore/CHANGELOG.md)
 
+## App (unreleased)
+
+- **No Jotunn needed**: data packs depend only on Forge Runtime (which needs only BepInEx); a C# mod export with Forge compiled in needs only BepInEx; Settings no longer asks for Jotunn in a profile. The plain C# export still writes Jotunn code, on purpose, for Jotunn mods.
+- **Linux**: runs on Linux (self-contained `linux-x64` build). Finds Valheim in Linux Steam libraries (native, Flatpak, Snap, extra libraries from `libraryfolders.vdf`) and Gale profiles under `~/.local/share`; folders open in the desktop's file manager.
+- **Creatures**: Browse has a Creatures section (preview, materials, Export .glb); creatures and world props import as sources only.
+- Fix: picking a `.glb` with the same name as the one in the pack (a re-export) now reloads its meshes and materials.
+- Fix: auto-detected snap points include sprites again (a piece with its base hidden and a sprite got none).
+
 ## App 0.4.0
 
 - **Hold pose** (items): Look tab section to move, turn and scale how the item sits in the hand, as offsets on Valheim's own pose. Held and dropped both follow it. A stone block about 1 m beside the item gives the size. Stored as `look.hold`; needs Forge Runtime 0.4.0.

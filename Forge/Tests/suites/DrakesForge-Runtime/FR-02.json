@@ -1,0 +1,16 @@
+{
+  "name": "FR-02 new pieces are in their tool's table once, on the right tab, with their costs",
+  "description": "Building -> BuildingWorkbench, HeavyBuild -> BuildingStonecutter, Furniture, and an unknown tab keeping the base's. A pack item as a piece cost. A piece without costs keeps the base's.",
+  "steps": [
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_floor" }, "contains": "costs=Wood:3;db=0;inTable=1;", "label": "floor: cost, in the table once" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_floor" }, "contains": "station=piece_workbench;tab=BuildingWorkbench;table=_HammerPieceTable;zns=1", "label": "floor: workbench, Building tab, hammer" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_wall" }, "contains": "costs=Stone:4,forge_test_sword:1;db=0;inTable=1;", "label": "wall: pack item in the cost" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_wall" }, "contains": "station=piece_stonecutter;tab=BuildingStonecutter;table=_HammerPieceTable;zns=1", "label": "wall: stonecutter, HeavyBuild tab" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_bench" }, "contains": "inTable=1;", "label": "bench: in the table once" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_bench" }, "contains": "tab=Furniture;table=_HammerPieceTable;zns=1", "label": "bench: Furniture tab" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_bench" }, "notContains": "costs=none", "label": "bench: keeps the vanilla bench's cost" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_oddtab" }, "contains": "costs=Wood:1;db=0;inTable=1;", "label": "odd tab piece registered" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_oddtab" }, "contains": "tab=BuildingWorkbench;table=_HammerPieceTable;zns=1", "label": "unknown tab keeps woodwall's tab" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

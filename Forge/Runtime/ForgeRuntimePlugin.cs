@@ -10,7 +10,6 @@ namespace DrakesForge.Runtime;
 /// that isn't embedded in its own mod. All the work is in <see cref="ForgeHost"/>.
 /// </summary>
 [BepInPlugin(Guid, Name, Version)]
-[BepInDependency("com.jotunn.jotunn")]
 public sealed class ForgeRuntimePlugin : BaseUnityPlugin
 {
     public const string Guid = "com.drakemods.forgeruntime";

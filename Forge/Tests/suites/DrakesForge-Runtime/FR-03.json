@@ -1,0 +1,16 @@
+{
+  "name": "FR-03 creature, reskin, and what must not register",
+  "description": "forge_test_boar is a network prefab. KnifeFlint is reskinned in place. A second pack's copy of forge_test_sword and an item named SwordIron are both skipped.",
+  "steps": [
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_boar" }, "contains": "name=Forge Test Boar;", "label": "creature registered with its name" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_boar" }, "contains": "layer=character;", "label": "creature is the real Boar (character layer)" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_boar" }, "contains": "zns=1", "label": "creature is a network prefab" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_boar" }, "contains": "db=0;", "label": "creature is not an ObjectDB item" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "KnifeFlint" }, "contains": "name=Forge Reskinned Knife;recipes=1;", "label": "reskin renamed the vanilla knife, one recipe" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "KnifeFlint" }, "contains": "db=1;", "label": "reskinned knife once in ObjectDB" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "forge_test_sword" }, "contains": "name=Forge Test Sword;", "label": "the second pack's forge_test_sword did not win" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "SwordIron" }, "notContains": "Stolen", "label": "vanilla SwordIron not taken over" },
+    { "do": "hook", "name": "forge.registration", "args": { "prefab": "SwordIron" }, "contains": "db=1;", "label": "SwordIron still once in ObjectDB" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

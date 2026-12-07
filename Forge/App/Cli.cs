@@ -297,7 +297,7 @@ internal static class Cli
         var install = ValheimInstall.Find(AppSettings.ValheimPath);
         var target = AppSettings.PushChosen && AppSettings.PushFolder is { } f ? PushTargets.Custom(f)
             : PushTargets.InstalledIn() != null ? PushTargets.Default()
-            : PushTargets.Detect(install?.Root).FirstOrDefault(t => t.HasRuntime && t.HasJotunn && !t.IsDevFolder);
+            : PushTargets.Detect(install?.Root).FirstOrDefault(t => t.HasRuntime && !t.IsDevFolder);
         var into = args.Contains("--into");
         CodeExportResult result;
         if (args.Contains("--plain") || args.Contains("--libs") || args.Contains("--look-only"))

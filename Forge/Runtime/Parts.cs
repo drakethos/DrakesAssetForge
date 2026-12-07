@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DrakesForge.Format;
-using Jotunn.Managers;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -37,7 +36,7 @@ internal static class Parts
         for (var i = 0; i < look.Parts.Count; i++)
         {
             var part = look.Parts[i];
-            var source = PrefabManager.Instance.GetPrefab(part.Prefab);
+            var source = ForgeGame.GetPrefab(part.Prefab);
             if (source == null)
             {
                 warnings.Add($"look.parts[{i}]: prefab '{part.Prefab}' not found");

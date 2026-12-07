@@ -251,7 +251,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void RevealPack()
     {
         if (Pack != null)
-            System.Diagnostics.Process.Start("explorer.exe", Pack.Root);
+            Services.Shell.OpenFolder(Pack.Root);
     }
 
     public void Dispose() => Vanilla?.Dispose();

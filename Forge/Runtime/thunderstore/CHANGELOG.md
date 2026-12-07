@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `"kind": "creature"`: a new creature cloned from any Character prefab (a player-like NPC from `Player`). It is registered as a network prefab, so it syncs and saves with the world like any creature. Used by DrakesCombatTrainer's Training Bjorn.
+- `components.replace`: `{ "Player": "MyHumanoid" }` swaps a component for a type that shares a base class with it (from any loaded mod). The shared base classes' fields are copied (speeds, eye, effects…), references to the old component elsewhere in the prefab are re-pointed, and the swap runs before `remove`.
+- `fields` take prefab references by name (`"m_unarmedWeapon": "PlayerUnarmed"`; a component-typed field gets that prefab's component), plus arrays and lists (`"m_defaultItems": ["SwordBronze", "ShieldWood"]`).
+- Fix: `components.add` / `replace` now find a mod's own component types wherever its assembly loads (before, only when it happened to be the last assembly scanned).
+- `ForgeApi.LoadPackFromText(packId, recipes)`: load or replace a pack whose recipes arrive as text (for example synced from a server by another mod). Reskins join a running game; loading the same id with fewer recipes reverts the removed reskins. Embedded copies get the same through `ForgeHost.LoadText`. Used by DrakesOmniConfig's looks.
+
 ## 0.4.0
 
 - `look.mesh.file`: a pack's own static `.glb` replaces the base mesh. Each submesh gets its base colour texture; rigged models use their rest pose. Warnings are logged, and the base mesh stays if the file can't be read.

@@ -109,10 +109,50 @@ internal sealed class ForgeRegistry
     public void Reload(LoadedPack pack)
     {
         _textures.Clear();
+        InstanceSync.BeginBatch();
+        try
+        {
+            ReloadEntries(pack);
+        }
+        finally
+        {
+            InstanceSync.EndBatch();
+        }
+    }
+
+    private void ReloadEntries(LoadedPack pack)
+    {
+        var added = 0;
         foreach (var recipe in pack.Recipes)
         {
+            // The prefab this entry was built on is gone (a host mod replaced its clone, e.g. on the next world load):
+            // forget it and build the reskin on the prefab that has the name now.
+            if (_entries.TryGetValue(recipe.Id, out var dead) && dead.Prefab == null)
+                _entries.Remove(recipe.Id);
+
             if (!_entries.TryGetValue(recipe.Id, out var entry))
             {
+                // A reskin needs no new id, so it can join a running game (this is how in-game editors add one).
+                if (recipe.Kind == RecipeKind.Reskin)
+                {
+                    try
+                    {
+                        if (Register(pack, recipe) && _entries.TryGetValue(recipe.Id, out var fresh))
+                        {
+                            if (fresh.Prefab != null)
+                                InstanceSync.Sync(fresh.Prefab);
+                            ForgeLog.Source.LogDebug($"{recipe.Id}: reskin added to the running game");
+                            added++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ForgeLog.Source.LogError($"{recipe.Id}: live add failed: {ex}");
+                    }
+
+                    continue;
+                }
+
                 ForgeLog.Source.LogWarning($"{recipe.Id}: new since launch. Restart the game to register it.");
                 continue;
             }
@@ -145,11 +185,40 @@ internal sealed class ForgeRegistry
                 ForgeLog.Source.LogError($"{recipe.Id}: reload failed: {ex}");
             }
         }
+
+        if (added > 0)
+            ForgeLog.Source.LogInfo($"{pack.Manifest.Id}: {added} reskin(s) added to the running game");
+
+        // A reskin whose file was deleted: put the vanilla item back (new ids can't be removed live, those wait for a restart).
+        var present = new HashSet<string>(pack.Recipes.Select(r => r.Id), StringComparer.OrdinalIgnoreCase);
+        foreach (var gone in _entries.Values.ToList())
+        {
+            if (gone.Recipe.Kind != RecipeKind.Reskin || present.Contains(gone.Recipe.Id) ||
+                !string.Equals(gone.Pack.Root, pack.Root, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (gone.Prefab == null)
+            {
+                _entries.Remove(gone.Recipe.Id); // its prefab no longer exists: nothing to put back
+                continue;
+            }
+
+            try
+            {
+                gone.Baseline.Restore(gone.Prefab);
+                _entries.Remove(gone.Recipe.Id);
+                InstanceSync.Sync(gone.Prefab);
+                ForgeLog.Source.LogInfo($"{gone.Recipe.Id}: reskin removed, back to vanilla");
+            }
+            catch (Exception ex)
+            {
+                ForgeLog.Source.LogError($"{gone.Recipe.Id}: revert failed: {ex}");
+            }
+        }
     }
 
     private bool Register(LoadedPack pack, ItemRecipe recipe)
     {
-        var basePrefab = PrefabManager.Instance.GetPrefab(recipe.Base);
+        var basePrefab = ForgeApi.ExtraPrefab?.Invoke(recipe.Base) ?? PrefabManager.Instance.GetPrefab(recipe.Base);
         if (basePrefab == null)
         {
             ForgeLog.Source.LogWarning($"{recipe.Id}: base prefab '{recipe.Base}' isn't in this Valheim version.");
@@ -200,6 +269,22 @@ internal sealed class ForgeRegistry
                 entry = new ForgeEntry(recipe, pack, custom.PiecePrefab);
                 Report(entry, ApplyAndBuild(entry), $"piece from {recipe.Base}");
                 PieceManager.Instance.AddPiece(custom);
+                break;
+            }
+            case RecipeKind.Creature:
+            {
+                if (basePrefab.GetComponent<Character>() == null)
+                {
+                    ForgeLog.Source.LogWarning($"{recipe.Id}: '{recipe.Base}' is not a creature (no Character).");
+                    return false;
+                }
+
+                // Jotunn clones under an inactive parent, so no Awake runs while components are swapped; AddPrefab puts the
+                // clone in every ZNetScene, which is what makes it a network object that saves with the world.
+                var clone = PrefabManager.Instance.CreateClonedPrefab(recipe.Id, basePrefab);
+                entry = new ForgeEntry(recipe, pack, clone);
+                Report(entry, ApplyAndBuild(entry), $"creature from {recipe.Base}");
+                PrefabManager.Instance.AddPrefab(clone);
                 break;
             }
             default:
@@ -256,6 +341,9 @@ internal sealed class ForgeRegistry
                 drop.m_itemData.m_shared.m_description = recipe.Description;
         }
 
+        if (prefab.GetComponent<ItemDrop>() == null && prefab.GetComponent<Piece>() == null && prefab.GetComponent<Character>() is { } character && recipe.Name != null)
+            character.m_name = recipe.Name;
+
         if (prefab.GetComponent<Piece>() is { } piece)
         {
             if (recipe.Name != null)
@@ -305,6 +393,22 @@ internal sealed class ForgeRegistry
 
     private void SanitizeRequirements()
     {
+        // Group the game's recipes by item name once. Scanning every recipe per entry read each recipe item's name
+        // (a native call that allocates) entries x recipes times: ~0.37 s at world load for a 400-look pack.
+        var recipesByItem = new Dictionary<string, List<Recipe>>();
+        if (ObjectDB.instance != null)
+        {
+            foreach (var r in ObjectDB.instance.m_recipes)
+            {
+                if (r == null || r.m_item == null)
+                    continue;
+                var name = r.m_item.name;
+                if (!recipesByItem.TryGetValue(name, out var list))
+                    recipesByItem[name] = list = new List<Recipe>(1);
+                list.Add(r);
+            }
+        }
+
         foreach (var entry in _entries.Values)
         {
             if (entry.Prefab.GetComponent<Piece>() is { } piece && piece.m_resources != null && piece.m_resources.Any(r => r == null || r.m_resItem == null))
@@ -313,9 +417,9 @@ internal sealed class ForgeRegistry
                 ForgeLog.Source.LogWarning($"{entry.Recipe.Id}: removed cost entries whose item doesn't exist");
             }
 
-            if (ObjectDB.instance == null)
+            if (!recipesByItem.TryGetValue(entry.Prefab.name, out var forItem))
                 continue;
-            foreach (var recipe in ObjectDB.instance.m_recipes.Where(r => r != null && r.m_item != null && r.m_item.name == entry.Prefab.name))
+            foreach (var recipe in forItem)
                 if (recipe.m_resources != null && recipe.m_resources.Any(r => r == null || r.m_resItem == null))
                 {
                     recipe.m_resources = recipe.m_resources.Where(r => r != null && r.m_resItem != null).ToArray();

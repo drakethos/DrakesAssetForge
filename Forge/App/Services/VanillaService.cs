@@ -49,7 +49,7 @@ public sealed class VanillaService : IDisposable
         if (install == null)
         {
             error = installPath == null
-                ? "Couldn't find Valheim. Choose its folder (the one containing valheim.exe)."
+                ? $"Couldn't find Valheim. Choose its folder (the one containing {(OperatingSystem.IsWindows() ? "valheim.exe" : "valheim.x86_64 or valheim.exe")})."
                 : $"'{installPath}' doesn't look like a Valheim folder.";
             return null;
         }
@@ -102,6 +102,10 @@ public sealed class VanillaService : IDisposable
             return tcs.Task;
         }
     }
+
+    /// <summary>The model decoded with large textures, for export. Not cached: the preview keeps its small copy.</summary>
+    public Task<VanillaModel?> LoadModelForExportAsync(VanillaEntry entry, int maxTextureSize) =>
+        OnWorker(() => PreviewLoader.Load(_session, entry, true, maxTextureSize).Model);
 
     /// <summary>Every texture slot of a material, decoded (thumbnails at 256, exports at full size).</summary>
     public Task<IReadOnlyDictionary<string, RgbaImage>> LoadTexturesAsync(MaterialInfo material, int maxSize)

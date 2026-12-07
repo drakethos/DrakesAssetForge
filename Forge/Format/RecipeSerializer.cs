@@ -117,6 +117,14 @@ public static class RecipeSerializer
 
         if (root["components"] is { IsObject: true } components)
         {
+            if (components["replace"] is { IsObject: true } replace)
+                foreach (var pair in replace.Properties)
+                {
+                    if (pair.Value.AsString() is { Length: > 0 } to)
+                        recipe.ReplaceComponents[pair.Key] = to;
+                    else
+                        problems.Add($"components.replace.{pair.Key} needs the new type's name.");
+                }
             foreach (var r in components["remove"]?.Items ?? Array.Empty<JsonValue>())
                 if (r.AsString() is { Length: > 0 } name)
                     recipe.RemoveComponents.Add(name);
@@ -198,9 +206,17 @@ public static class RecipeSerializer
                 .Set("points", points));
         }
 
-        if (recipe.RemoveComponents.Count > 0 || recipe.AddComponents.Count > 0)
+        if (recipe.ReplaceComponents.Count > 0 || recipe.RemoveComponents.Count > 0 || recipe.AddComponents.Count > 0)
         {
             var components = JsonValue.NewObject();
+            if (recipe.ReplaceComponents.Count > 0)
+            {
+                var replace = JsonValue.NewObject();
+                foreach (var r in recipe.ReplaceComponents)
+                    replace.Set(r.Key, r.Value);
+                components.Set("replace", replace);
+            }
+
             if (recipe.RemoveComponents.Count > 0)
             {
                 var remove = JsonValue.NewArray();
@@ -270,6 +286,8 @@ public static class RecipeSerializer
 
         if (recipe.Look.Scale.X <= 0 || recipe.Look.Scale.Y <= 0 || recipe.Look.Scale.Z <= 0)
             problems.Add("look.scale must be above 0.");
+        if (recipe.Look.Collision is { Mode: CollisionMode.Box, Size: var size } && (size.X <= 0 || size.Y <= 0 || size.Z <= 0))
+            problems.Add("look.collision.size must be above 0.");
 
         foreach (var s in recipe.Look.Sprites)
             if (s.Width <= 0 || s.Height <= 0)
@@ -294,6 +312,11 @@ public static class RecipeSerializer
         foreach (var removed in recipe.RemoveComponents)
             if (recipe.AddComponents.Any(a => a.Type == removed))
                 problems.Add($"components: {removed} is both removed and added.");
+        foreach (var replaced in recipe.ReplaceComponents.Keys)
+            if (recipe.RemoveComponents.Contains(replaced))
+                problems.Add($"components: {replaced} is both replaced and removed.");
+        if (recipe.Kind == RecipeKind.Creature && recipe.Craft != null)
+            problems.Add("craft: a creature has no recipe or build cost.");
 
         if (recipe.Snap != null && recipe.Snap.Mode != SnapMode.Keep && recipe.Kind == RecipeKind.Item)
             problems.Add("Snap points only apply to pieces.");
@@ -354,7 +377,7 @@ public static class RecipeSerializer
 
     private static LookRecipe ReadLook(JsonValue look, List<string> problems)
     {
-        var result = new LookRecipe { Icon = Str(look, "icon") };
+        var result = new LookRecipe { Icon = Str(look, "icon"), IconPrefab = Str(look, "iconFrom"), IconTint = Str(look, "iconTint") };
 
         if (look["mesh"] is { IsObject: true } mesh)
             result.Mesh = new MeshSource { Prefab = Str(mesh, "prefab"), File = Str(mesh, "file") };
@@ -371,6 +394,18 @@ public static class RecipeSerializer
             result.HoldPosition = ReadVec(hold["position"], "look.hold.position", problems);
             result.HoldRotation = ReadVec(hold["rotation"], "look.hold.rotation", problems);
             result.HoldScale = ReadScale(hold["scale"], "look.hold.scale", problems);
+        }
+        if (look["collision"] is { IsObject: true } collision)
+        {
+            var mode = Str(collision, "mode") ?? "base";
+            if (!Enum.TryParse<CollisionMode>(mode, true, out var parsed))
+                problems.Add($"look.collision.mode \"{mode}\" must be base, box or mesh.");
+            result.Collision = new CollisionRecipe
+            {
+                Mode = parsed,
+                Center = ReadVec(collision["center"], "look.collision.center", problems),
+                Size = ReadScale(collision["size"], "look.collision.size", problems)
+            };
         }
         if (look["parts"] is { IsArray: true } parts)
         {
@@ -613,6 +648,16 @@ public static class RecipeSerializer
                 hold.Set("scale", WriteScale(look.HoldScale));
             obj.Set("hold", hold);
         }
+        if (look.Collision is { } collision)
+        {
+            var c = JsonValue.NewObject().Set("mode", collision.Mode.ToString().ToLowerInvariant());
+            if (collision.Mode == CollisionMode.Box)
+            {
+                c.Set("center", Vector(collision.Center.X, collision.Center.Y, collision.Center.Z));
+                c.Set("size", Vector(collision.Size.X, collision.Size.Y, collision.Size.Z));
+            }
+            obj.Set("collision", c);
+        }
         if (look.Parts.Count > 0)
         {
             var arr = JsonValue.NewArray();
@@ -652,6 +697,8 @@ public static class RecipeSerializer
         }
 
         SetIf(obj, "icon", look.Icon);
+        SetIf(obj, "iconFrom", look.IconPrefab);
+        SetIf(obj, "iconTint", look.IconTint);
         return obj;
     }
 

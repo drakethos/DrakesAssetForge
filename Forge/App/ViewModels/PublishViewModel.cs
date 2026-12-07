@@ -301,7 +301,7 @@ public sealed partial class PublishViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenReleases() => Process.Start("explorer.exe", ReleasesFolder());
+    private void OpenReleases() => Services.Shell.OpenFolder(ReleasesFolder());
 
     // C# mod -------------------------------------------------------------------------------------
 
@@ -406,7 +406,7 @@ public sealed partial class PublishViewModel : ObservableObject
     private void OpenCodeFolder()
     {
         if (Directory.Exists(CodeFolder))
-            Process.Start("explorer.exe", CodeFolder);
+            Services.Shell.OpenFolder(CodeFolder);
     }
 
     [RelayCommand]
@@ -414,7 +414,7 @@ public sealed partial class PublishViewModel : ObservableObject
     {
         var csproj = Directory.Exists(CodeFolder) ? Directory.GetFiles(CodeFolder, "*.csproj").FirstOrDefault() : null;
         if (csproj != null)
-            Process.Start(new ProcessStartInfo(csproj) { UseShellExecute = true });
+            Services.Shell.OpenFile(csproj);
     }
 
     // Helpers -------------------------------------------------------------------------------------

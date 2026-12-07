@@ -31,7 +31,8 @@ public sealed class PushTarget
     public static string Sanitize(string s) => new(s.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
 
     public static bool SameFolder(string a, string b) =>
-        string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private static bool ContainsFile(string folder, string file)
     {
@@ -51,9 +52,11 @@ public static class PushTargets
 {
     public static List<PushTarget> Detect(string? valheimRoot)
     {
+        // Windows: both in %AppData%. Linux: r2modman in ~/.config, Gale in ~/.local/share (XDG data dir).
         var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var galeRoot = OperatingSystem.IsWindows() ? roaming : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var targets = new List<PushTarget>();
-        AddProfiles(targets, "Gale", Path.Combine(roaming, "com.kesomannen.gale", "valheim", "profiles"));
+        AddProfiles(targets, "Gale", Path.Combine(galeRoot, "com.kesomannen.gale", "valheim", "profiles"));
         AddProfiles(targets, "r2modman", Path.Combine(roaming, "r2modmanPlus-local", "Valheim", "profiles"));
         AddProfiles(targets, "Thunderstore", Path.Combine(roaming, "Thunderstore Mod Manager", "DataFolder", "Valheim", "profiles"));
 

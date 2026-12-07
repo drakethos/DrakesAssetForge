@@ -99,7 +99,7 @@ public class RecipeTests
     [InlineData("""{ "base": "y" }""", "Missing \"id\"")]
     [InlineData("""{ "id": "a b", "base": "y" }""", "may not contain")]
     [InlineData("""{ "id": "x" }""", "Missing \"base\"")]
-    [InlineData("""{ "id": "x", "base": "y", "kind": "creature" }""", "Unknown kind")]
+    [InlineData("""{ "id": "x", "base": "y", "kind": "vehicle" }""", "Unknown kind")]
     [InlineData("""{ "id": "x", "base": "y", "look": { "materials": [ { "tint": "orange" } ] } }""", "not #RRGGBB")]
     [InlineData("""{ "id": "x", "base": "y", "snap": { "mode": "replace", "points": [[1, 2]] } }""", "[x, y, z]")]
     [InlineData("""{ "id": "x", "base": "y", "look": { "mesh": {} } }""", "look.mesh needs")]
@@ -179,5 +179,37 @@ public class RecipeTests
         var pack = new LoadedPack(Path.GetTempPath(), new ForgePack());
         Assert.Null(pack.Resolve("../../windows/evil.png"));
         Assert.NotNull(pack.Resolve("textures/ok.png"));
+    }
+
+    [Fact]
+    public void Creature_with_component_replace_round_trips()
+    {
+        var problems = new List<string>();
+        var recipe = RecipeSerializer.ReadRecipe("""
+            {
+              "id": "DCT_TrainingBjorn", "kind": "creature", "base": "Player",
+              "components": { "replace": { "Player": "TrainingBjorn" }, "remove": [ "Talker" ], "add": [ { "type": "TrainerAI" } ] },
+              "fields": { "TrainingBjorn": { "m_defaultItems": [ "SwordBronze", "ShieldWood" ] } }
+            }
+            """, problems);
+
+        Assert.Empty(problems);
+        Assert.Equal(RecipeKind.Creature, recipe.Kind);
+        Assert.Equal("TrainingBjorn", recipe.ReplaceComponents["Player"]);
+        Assert.True(recipe.Fields["TrainingBjorn"]["m_defaultItems"].IsArray);
+
+        var back = RecipeSerializer.ReadRecipe(RecipeSerializer.WriteRecipe(recipe), problems);
+        Assert.Empty(problems);
+        Assert.Equal(RecipeKind.Creature, back.Kind);
+        Assert.Equal("TrainingBjorn", back.ReplaceComponents["Player"]);
+        Assert.Equal(new[] { "Talker" }, back.RemoveComponents);
+    }
+
+    [Fact]
+    public void Replacing_and_removing_the_same_component_is_a_problem()
+    {
+        var problems = new List<string>();
+        RecipeSerializer.ReadRecipe("""{ "id": "x", "kind": "creature", "base": "Player", "components": { "replace": { "Player": "Y" }, "remove": [ "Player" ] } }""", problems);
+        Assert.Contains(problems, p => p.Contains("both replaced and removed"));
     }
 }

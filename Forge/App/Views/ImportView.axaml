@@ -30,8 +30,8 @@
                                         <TextBlock Text="BECOMES" Classes="h" />
                                         <Border Classes="seg" HorizontalAlignment="Left">
                                             <StackPanel Orientation="Horizontal">
-                                                <RadioButton Classes="seg ember" Content="New item" IsChecked="{Binding IsNew}" GroupName="{Binding Entry.Name}" />
-                                                <RadioButton Classes="seg ember" Content="Reskin" IsChecked="{Binding IsReskin}" GroupName="{Binding Entry.Name}" />
+                                                <RadioButton Classes="seg ember" Content="New item" IsChecked="{Binding IsNew}" GroupName="{Binding Entry.Name}" IsEnabled="{Binding CanBecomeItem}" />
+                                                <RadioButton Classes="seg ember" Content="Reskin" IsChecked="{Binding IsReskin}" GroupName="{Binding Entry.Name}" IsEnabled="{Binding CanBecomeItem}" />
                                                 <RadioButton Classes="seg ember" Content="Source only" IsChecked="{Binding IsSource}" GroupName="{Binding Entry.Name}" />
                                             </StackPanel>
                                         </Border>

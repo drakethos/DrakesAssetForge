@@ -286,7 +286,7 @@ public static class CodeProjectWriter
             <Project>
               <!-- This machine's paths. Not committed (see .gitignore). -->
               <PropertyGroup>
-                <ValheimPath>{valheimPath ?? @"C:\Program Files (x86)\Steam\steamapps\common\Valheim"}</ValheimPath>
+                <ValheimPath>{valheimPath ?? DrakesForge.Valheim.ValheimInstall.DefaultSteamPath()}</ValheimPath>
                 <!-- Mod-manager profile with BepInEx + Jotunn: references come from here and builds deploy here. -->
                 <ProfilePath>{profile}</ProfilePath>
               </PropertyGroup>

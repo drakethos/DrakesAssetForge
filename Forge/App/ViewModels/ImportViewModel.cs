@@ -29,8 +29,11 @@ public sealed partial class ImportRow : ObservableObject
     }
 
     public VanillaEntry Entry { get; }
-    public string Subtitle => Entry.Category.Length == 0 ? Entry.Kind.ToString() : $"{Entry.Kind} · {Entry.Category}";
+    public string Subtitle => Entry.Kind == VanillaKind.Character ? "Creature" : Entry.Category.Length == 0 ? Entry.Kind.ToString() : $"{Entry.Kind} · {Entry.Category}";
     public bool IsPiece => Entry.Kind == VanillaKind.Piece;
+    /// <summary>Creatures and world props can't become an item, piece or reskin: they're kept to borrow from.</summary>
+    public bool SourceOnly => Entry.Kind is VanillaKind.Character or VanillaKind.Prop;
+    public bool CanBecomeItem => !SourceOnly;
     /// <summary>Filled in once the prefab is read (cost to copy, snap points).</summary>
     public PrefabInfo? Info { get; set; }
 
@@ -63,11 +66,18 @@ public sealed partial class ImportRow : ObservableObject
     {
         ImportMode.NewItem => "A new item with its own ID, starting as a copy you can change.",
         ImportMode.Reskin => "Changes how the vanilla one looks. No new item; every copy in the world changes.",
-        _ => "Not an item. Keep it in the pack to borrow its mesh or materials."
+        _ => SourceOnly
+            ? (Entry.Kind == VanillaKind.Character ? "A creature" : "A world prop") + ": kept in the pack to borrow its mesh or materials (and kitbash it)."
+            : "Not an item. Keep it in the pack to borrow its mesh or materials."
     };
 
     partial void OnModeChanged(ImportMode value)
     {
+        if (SourceOnly && value != ImportMode.Source)
+        {
+            Mode = ImportMode.Source;
+            return;
+        }
         OnPropertyChanged(nameof(IsNew));
         OnPropertyChanged(nameof(IsReskin));
         OnPropertyChanged(nameof(IsSource));
@@ -105,7 +115,8 @@ public sealed partial class ImportViewModel : ObservableObject
         {
             if (!vanilla.Catalog.ByName.TryGetValue(name, out var entry))
                 continue;
-            var row = new ImportRow(entry, ImportMode.NewItem, Pretty(name), UniqueId($"{prefix}_{name.ToLowerInvariant()}"), this);
+            var mode = entry.Kind is VanillaKind.Character or VanillaKind.Prop ? ImportMode.Source : ImportMode.NewItem;
+            var row = new ImportRow(entry, mode, Pretty(name), UniqueId($"{prefix}_{name.ToLowerInvariant()}"), this);
             Rows.Add(row);
             vanilla.RequestIcon(entry, b => row.Icon = b);
             _ = FillInfo(row, vanilla);

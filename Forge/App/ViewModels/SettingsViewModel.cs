@@ -60,7 +60,7 @@ public sealed partial class PushTargetRow : ObservableObject
     private void TogglePin() => _owner.TogglePin(this);
 
     [RelayCommand]
-    private void Open() => System.Diagnostics.Process.Start("explorer.exe", Target.Folder);
+    private void Open() => Services.Shell.OpenFolder(Target.Folder);
 }
 
 /// <summary>Where packs live and where "Push to game" installs them.</summary>
@@ -209,7 +209,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void OpenPacksFolder()
     {
         Directory.CreateDirectory(PacksFolder);
-        System.Diagnostics.Process.Start("explorer.exe", PacksFolder);
+        Services.Shell.OpenFolder(PacksFolder);
     }
 
     [RelayCommand]
@@ -240,6 +240,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         UpdateDuplicates();
+    }
+
+    /// <summary>Hold moves shown in centimetres instead of metres (the stored value is always metres).</summary>
+    public bool MoveInCentimetres
+    {
+        get => AppSettings.MoveInCentimetres;
+        set
+        {
+            AppSettings.MoveInCentimetres = value;
+            AppSettings.Save();
+            OnPropertyChanged();
+        }
     }
 
     [RelayCommand]

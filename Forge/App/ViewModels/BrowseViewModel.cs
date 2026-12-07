@@ -18,7 +18,8 @@ public sealed partial class VanillaTile : ObservableObject
 
     public VanillaEntry Entry { get; }
     public string Name => Entry.Name;
-    public string Subtitle => Entry.Category.Length == 0 ? Entry.Kind.ToString() : Entry.Category;
+    // A creature's folder is its own name ("Boar"), so say what it is instead.
+    public string Subtitle => Entry.Kind == VanillaKind.Character ? "Creature" : Entry.Category.Length == 0 ? Entry.Kind.ToString() : Entry.Category;
 
     [ObservableProperty] private Bitmap? _icon;
     [ObservableProperty] private bool _inList;
@@ -96,6 +97,15 @@ public sealed partial class BrowseViewModel : ObservableObject
             Categories.Add(new CategoryOption { Label = kind == VanillaKind.Piece ? "All pieces" : "All items", Kind = kind, Count = ofKind.Count });
             foreach (var g in ofKind.Where(e => e.Category.Length > 0).GroupBy(e => e.Category, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()))
                 Categories.Add(new CategoryOption { Label = Capitalize(g.Key), Kind = kind, Category = g.Key, Count = g.Count() });
+        }
+
+        // Creatures: one folder per creature, so a single list (no sub-categories). Browse, preview and export .glb;
+        // borrow their meshes and materials like any other prefab.
+        var creatures = entries.Count(e => e.Kind == VanillaKind.Character);
+        if (creatures > 0)
+        {
+            Categories.Add(new CategoryOption { Label = "CREATURES", IsHeader = true });
+            Categories.Add(new CategoryOption { Label = "All creatures", Kind = VanillaKind.Character, Count = creatures });
         }
 
         foreach (var name in _main.Pack?.WorkingList ?? new List<string>())

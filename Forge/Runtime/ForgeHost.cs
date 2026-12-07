@@ -75,6 +75,14 @@ public sealed class ForgeHost : MonoBehaviour
     private ForgeRegistry _registry = null!;
     private DevWatcher? _watcher;
     private List<string> _packRoots = new();
+    private bool _ready;
+
+    /// <summary>True once the vanilla prefabs were available and the packs were built; text packs then apply at once.</summary>
+    public bool IsReady => _ready;
+    private readonly List<LoadedPack> _pendingText = new();
+
+    /// <summary>The shared Forge Runtime's host (null when it isn't installed or hasn't started).</summary>
+    internal static ForgeHost? Shared { get; private set; }
 
     /// <param name="log">Your plugin's Logger (so Forge messages show under your mod's name).</param>
     public static ForgeHost Start(BaseUnityPlugin owner, ForgeOptions options, ManualLogSource? log = null)
@@ -83,6 +91,8 @@ public sealed class ForgeHost : MonoBehaviour
         var host = owner.gameObject.AddComponent<ForgeHost>();
         host._options = options;
         host._registry = new ForgeRegistry(options.OnBuilt);
+        if (options.IsShared)
+            Shared = host;
         if (!options.IsShared)
             ClaimPacks(options.PackFolders);
         PrefabManager.OnVanillaPrefabsAvailable += host.OnVanillaPrefabsAvailable;
@@ -148,7 +158,12 @@ public sealed class ForgeHost : MonoBehaviour
         installed.RemoveAll(p => devIds.Contains(p.Manifest.Id));
 
         var all = installed.Concat(dev).ToList();
-        _registry.RegisterAll(all);
+        // text packs that arrived before the game was ready (another mod handed them over early)
+        var textIds = new HashSet<string>(_pendingText.Select(p => p.Manifest.Id), StringComparer.OrdinalIgnoreCase);
+        all.RemoveAll(p => textIds.Contains(p.Manifest.Id));
+        _registry.RegisterAll(all.Concat(_pendingText));
+        _pendingText.Clear();
+        _ready = true;
 
         if (_options.HotReload)
         {
@@ -200,6 +215,53 @@ public sealed class ForgeHost : MonoBehaviour
     }
 
     private void OnDestroy() => _watcher?.Dispose();
+
+    /// <summary>Folder a text pack pretends to live in (nothing is read from it: text packs carry no files).</summary>
+    internal static string TextPackRoot(string packId) => Path.Combine(Paths.ConfigPath, "DrakesForge", "text-packs", packId);
+
+    /// <summary>See <see cref="ForgeApi.LoadPackFromText"/>.</summary>
+    internal string LoadText(string packId, IDictionary<string, string> recipes)
+    {
+        var pack = new LoadedPack(TextPackRoot(packId), new ForgePack { Id = packId, Name = packId });
+        foreach (var file in recipes.OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var problems = new List<string>();
+            ItemRecipe recipe;
+            try
+            {
+                recipe = RecipeSerializer.ReadRecipe(file.Value, problems);
+            }
+            catch (Exception ex)
+            {
+                pack.Problems.Add(new PackProblem(file.Key, ex.Message));
+                continue;
+            }
+
+            recipe.SourcePath = file.Key;
+            foreach (var p in problems)
+                pack.Problems.Add(new PackProblem(file.Key, p));
+            if (!string.IsNullOrWhiteSpace(recipe.Id) && !string.IsNullOrWhiteSpace(recipe.Base))
+                pack.Recipes.Add(recipe);
+            else
+                pack.Problems.Add(new PackProblem(file.Key, "needs both \"id\" and \"base\""));
+        }
+
+        ForgeLog.Source.LogInfo($"Text pack {packId}: {pack.Recipes.Count} recipe(s){(_ready ? "" : " (queued until the game is ready)")}");
+        foreach (var problem in pack.Problems)
+            ForgeLog.Source.LogWarning($"  {problem}");
+
+        if (!_ready)
+        {
+            _pendingText.RemoveAll(p => string.Equals(p.Manifest.Id, packId, StringComparison.OrdinalIgnoreCase));
+            _pendingText.Add(pack);
+        }
+        else
+        {
+            _registry.Reload(pack);
+        }
+
+        return $"{pack.Recipes.Count} recipe(s), {pack.Problems.Count} problem(s)";
+    }
 
     private List<LoadedPack> LoadPacks(IEnumerable<string> searchRoots, bool isDev)
     {

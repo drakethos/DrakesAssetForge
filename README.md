@@ -99,9 +99,19 @@ Ideas and requests: [issues](https://github.com/drakethos/DrakesAssetForge/issue
 
 ## Get it
 
-**Portable:** download **`DrakesAssetForge-<version>-win-x64.zip`** from
+**Windows (portable):** download **`DrakesAssetForge-<version>-win-x64.zip`** from
 [Releases](https://github.com/drakethos/DrakesAssetForge/releases), unzip anywhere, run `DrakesAssetForge.exe`.
 No .NET install needed.
+
+**Linux (x64):** download **`DrakesAssetForge-<version>-linux-x64.tar.gz`** from the
+[latest release](https://github.com/drakethos/DrakesAssetForge/releases/latest), then:
+
+```bash
+tar -xzf DrakesAssetForge-*-linux-x64.tar.gz && ./DrakesAssetForge/DrakesAssetForge
+```
+
+Self-contained, no .NET install needed. It finds Valheim in Steam's Linux libraries (native, Flatpak, Snap and extra
+libraries) and Gale profiles under `~/.local/share`; folders open in your desktop's file manager.
 
 **Hexium / Gale:** install the **`DrakeMods-DrakesAssetForge`** package (exe + icon + modpack-style
 dependencies). Gale puts it under `BepInEx/plugins/DrakeMods-DrakesAssetForge/` — run `DrakesAssetForge.exe`

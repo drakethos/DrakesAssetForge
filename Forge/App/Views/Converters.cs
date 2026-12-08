@@ -10,6 +10,9 @@ public static class Converters
     public static readonly IValueConverter HeaderMargin =
         new FuncValueConverter<bool, Thickness>(header => header ? new Thickness(0, 10, 0, 0) : default);
 
+    public static readonly IValueConverter SectionTip =
+        new FuncValueConverter<bool, string?>(header => header ? "Click to fold or unfold this section" : null);
+
     /// <summary>"#RRGGBB" → brush (falls back to grey while typing).</summary>
     public static readonly IValueConverter HexBrush =
         new FuncValueConverter<string?, IBrush>(hex => Color.TryParse(hex, out var c) ? new SolidColorBrush(c) : Brushes.Gray);

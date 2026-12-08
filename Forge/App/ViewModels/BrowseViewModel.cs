@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DrakesForge.App.Services;
 using DrakesForge.Valheim;
 
 namespace DrakesForge.App.ViewModels;
@@ -44,14 +45,20 @@ public sealed partial class VanillaTile : ObservableObject
     private void Toggle() => _owner.Toggle(this);
 }
 
-public sealed class CategoryOption
+public sealed partial class CategoryOption : ObservableObject
 {
     public required string Label { get; init; }
     public VanillaKind? Kind { get; init; }
     public string? Category { get; init; }
     public bool IsHeader { get; init; }
+    /// <summary>The section header this row sits under (its Label), or the header's own label.</summary>
+    public string? Section { get; init; }
     public int Count { get; init; }
-    public string CountText => IsHeader ? "" : Count.ToString("N0");
+    public string CountText => Count.ToString("N0");
+
+    /// <summary>Headers: whether the section's rows are shown. Click the header to fold or unfold it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Arrow))] private bool _expanded = true;
+    public string Arrow => IsHeader ? (Expanded ? "▾" : "▸") : "";
 }
 
 /// <summary>Step 1: browse the player's Valheim, preview anything, shortlist what to build from.</summary>
@@ -77,8 +84,12 @@ public sealed partial class BrowseViewModel : ObservableObject
     public string ImportLabel => $"Import {WorkingList.Count} into {_main.Pack?.Manifest.Name ?? "pack"}…";
     public bool HasWorkingList => WorkingList.Count > 0;
 
+    /// <summary>Every category row, headers included; <see cref="Categories"/> shows the unfolded ones.</summary>
+    private readonly List<CategoryOption> _allCategories = new();
+
     public void Reload()
     {
+        _allCategories.Clear();
         Categories.Clear();
         Results.Clear();
         WorkingList.Clear();
@@ -90,14 +101,16 @@ public sealed partial class BrowseViewModel : ObservableObject
             return;
 
         var entries = vanilla.Catalog.Entries;
-        Categories.Add(new CategoryOption { Label = "Everything", Count = entries.Count });
+        var all = _allCategories;
+        all.Add(new CategoryOption { Label = "Everything", Count = entries.Count });
         foreach (var kind in new[] { VanillaKind.Piece, VanillaKind.Item })
         {
             var ofKind = entries.Where(e => e.Kind == kind).ToList();
-            Categories.Add(new CategoryOption { Label = kind == VanillaKind.Piece ? "PIECES" : "ITEMS", IsHeader = true });
-            Categories.Add(new CategoryOption { Label = kind == VanillaKind.Piece ? "All pieces" : "All items", Kind = kind, Count = ofKind.Count });
+            var section = kind == VanillaKind.Piece ? "PIECES" : "ITEMS";
+            all.Add(new CategoryOption { Label = section, Section = section, IsHeader = true, Count = ofKind.Count });
+            all.Add(new CategoryOption { Label = kind == VanillaKind.Piece ? "All pieces" : "All items", Kind = kind, Section = section, Count = ofKind.Count });
             foreach (var g in ofKind.Where(e => e.Category.Length > 0).GroupBy(e => e.Category, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()))
-                Categories.Add(new CategoryOption { Label = Capitalize(g.Key), Kind = kind, Category = g.Key, Count = g.Count() });
+                all.Add(new CategoryOption { Label = Capitalize(g.Key), Kind = kind, Category = g.Key, Section = section, Count = g.Count() });
         }
 
         // Creatures: one folder per creature, so a single list (no sub-categories). Browse, preview and export .glb;
@@ -105,9 +118,13 @@ public sealed partial class BrowseViewModel : ObservableObject
         var creatures = entries.Count(e => e.Kind == VanillaKind.Character);
         if (creatures > 0)
         {
-            Categories.Add(new CategoryOption { Label = "CREATURES", IsHeader = true });
-            Categories.Add(new CategoryOption { Label = "All creatures", Kind = VanillaKind.Character, Count = creatures });
+            all.Add(new CategoryOption { Label = "CREATURES", Section = "CREATURES", IsHeader = true, Count = creatures });
+            all.Add(new CategoryOption { Label = "All creatures", Kind = VanillaKind.Character, Section = "CREATURES", Count = creatures });
         }
+
+        foreach (var header in all.Where(c => c.IsHeader))
+            header.Expanded = !AppSettings.CollapsedBrowseSections.Contains(header.Label);
+        ShowCategories();
 
         foreach (var name in _main.Pack?.WorkingList ?? new List<string>())
             if (vanilla.Catalog.ByName.TryGetValue(name, out var entry))
@@ -117,17 +134,41 @@ public sealed partial class BrowseViewModel : ObservableObject
                 WorkingList.Add(tile);
             }
 
-        SelectedCategory = Categories.FirstOrDefault(c => c.Kind == VanillaKind.Piece && c.Category == null) ?? Categories[0];
+        // Start on the first unfolded section's "All …" (pieces unless folded), else Everything.
+        SelectedCategory = Categories.FirstOrDefault(c => !c.IsHeader && c.Kind != null && c.Category == null) ?? Categories[0];
         NotifyList();
     }
+
+    /// <summary>Shows the headers, and the rows of unfolded sections.</summary>
+    private void ShowCategories()
+    {
+        var folded = _allCategories.Where(c => c.IsHeader && !c.Expanded).Select(c => c.Label).ToHashSet();
+        Categories.Clear();
+        foreach (var c in _allCategories)
+            if (c.IsHeader || c.Section == null || !folded.Contains(c.Section))
+                Categories.Add(c);
+    }
+
+    /// <summary>The category the results are filtered by (a folded-away one keeps filtering until another is picked).</summary>
+    private CategoryOption? _shownCategory;
 
     partial void OnSelectedCategoryChanged(CategoryOption? value)
     {
         if (value is { IsHeader: true })
         {
-            SelectedCategory = Categories[Categories.IndexOf(value) + 1];
+            // A header folds or unfolds its section; the results keep the category they had.
+            value.Expanded = !value.Expanded;
+            AppSettings.CollapsedBrowseSections.RemoveAll(s => s == value.Label);
+            if (!value.Expanded)
+                AppSettings.CollapsedBrowseSections.Add(value.Label);
+            AppSettings.Save();
+            ShowCategories();
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => SelectedCategory = _shownCategory != null && Categories.Contains(_shownCategory) ? _shownCategory : null);
             return;
         }
+        if (value == null)
+            return;
+        _shownCategory = value;
 
         Filter();
     }
@@ -148,7 +189,7 @@ public sealed partial class BrowseViewModel : ObservableObject
         if (vanilla == null)
             return;
 
-        var cat = SelectedCategory;
+        var cat = _shownCategory;
         var terms = Search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var matching = vanilla.Catalog.Entries
             .Where(e => terms.All(t => e.Name.Contains(t, StringComparison.OrdinalIgnoreCase) || e.Category.Contains(t, StringComparison.OrdinalIgnoreCase)))

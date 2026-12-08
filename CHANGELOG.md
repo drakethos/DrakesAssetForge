@@ -5,7 +5,9 @@ Two things release from this repo, each with its own version and tag:
 - **Drakes Asset Forge** (the desktop app): tags `app-v*`
 - **Drakes Forge Runtime** (the BepInEx mod packs need): tags `runtime-v*`, changelog in [Forge/Runtime/thunderstore/CHANGELOG.md](Forge/Runtime/thunderstore/CHANGELOG.md)
 
-## App (unreleased)
+## App 0.5.0
+
+Pairs with Forge Runtime 0.5.0 (no Jotunn).
 
 - **No Jotunn needed**: data packs depend only on Forge Runtime (which needs only BepInEx); a C# mod export with Forge compiled in needs only BepInEx; Settings no longer asks for Jotunn in a profile. The plain C# export still writes Jotunn code, on purpose, for Jotunn mods.
 - **Linux**: runs on Linux (self-contained `linux-x64` build). Finds Valheim in Linux Steam libraries (native, Flatpak, Snap, extra libraries from `libraryfolders.vdf`) and Gale profiles under `~/.local/share`; folders open in the desktop's file manager.
@@ -13,6 +15,7 @@ Two things release from this repo, each with its own version and tag:
 - **Rigged .glb export**: Export .glb on a creature (or anything with a skinned mesh) now writes its skeleton, bone weights and bind pose. Blender opens it as an armature with the mesh skinned to it; edit the mesh or its weights there, keep the bone names, export a .glb and use it as the model file, and Forge Runtime 0.5.0 binds it to the game's skeleton so it animates. Animations aren't exported yet.
 - **Animation playback**: creatures with a generic rig (Boar, Deer, Wolf, Lox, Seeker, Asksvin, Bjorn and most animals) play their animations in Browse and in the editor: pick one, play/pause, scrub, 0.25–2× speed. In the editor they play on the shown model too, so a rigged model file from Blender walks on the base creature's skeleton, as Forge Runtime will move it in game. Humanoid-rigged creatures (Greydwarf, Troll, Draugr, Skeleton, Goblin, Dverger…) say they can't be played yet.
 - **Right-click export** in the pack list: Export model (.glb) writes the item as it looks in game (model or model file, hidden meshes, kitbash parts, sprites, material changes; creatures keep their rig when unscaled), Export textures writes every texture of its materials at full size plus the pack's replacement textures and the icon, Export all does both into `Exports/<id>`, and Show recipe file opens its JSON.
+- **Browse sections fold**: click PIECES, ITEMS or CREATURES to fold that section down to its header (with its total); the choice is remembered.
 - Fix: picking a `.glb` with the same name as the one in the pack (a re-export) now reloads its meshes and materials.
 - Fix: auto-detected snap points include sprites again (a piece with its base hidden and a sprite got none).
 

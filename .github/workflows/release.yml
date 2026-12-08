@@ -1,7 +1,7 @@
 name: Release
 
 # One repo, two release trains, picked by tag:
-#   app-v1.2.3      → Drakes Asset Forge (desktop app): portable win-x64 zip + Hexium/Gale
+#   app-v1.2.3      → Drakes Asset Forge (desktop app): portable win-x64 zip, linux-x64 tar.gz + Hexium/Gale
 #                     Thunderstore-format zip (exe + icon + manifest, Tools/Modpack) → GitHub Release;
 #                     Hexium upload when PUBLISH_HEXIUM is 'true'.
 #   runtime-v1.2.3  → Drakes Forge Runtime (BepInEx mod) Thunderstore zip → GitHub Release,
@@ -84,6 +84,20 @@ jobs:
           python -c "import shutil; shutil.make_archive('$name', 'zip', 'dist/app')"
           "zip=$name.zip" >> $env:GITHUB_OUTPUT
 
+      # Linux: the same app, self-contained linux-x64, as a .tar.gz so the executable bit survives.
+      - name: Publish app (Linux)
+        id: linux
+        run: |
+          dotnet publish Forge/App/Forge.App.csproj -c Release -r linux-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=None -o dist/app-linux
+          if (-not (Test-Path dist/app-linux/DrakesAssetForge)) { Write-Error "DrakesAssetForge (Linux) missing from publish output"; exit 1 }
+          if (-not (Test-Path dist/app-linux/runtime/DrakesForgeRuntime.dll)) { Write-Error "Forge Runtime wasn't bundled (Linux)"; exit 1 }
+          Copy-Item README.md, LICENSE, CHANGELOG.md dist/app-linux/
+          $name = "DrakesAssetForge-${{ steps.ver.outputs.version }}-linux-x64"
+          python .github/scripts/make-tarball.py dist/app-linux "$name.tar.gz" DrakesAssetForge DrakesAssetForge
+          "tar=$name.tar.gz" >> $env:GITHUB_OUTPUT
+
       # Thunderstore/Hexium-compatible package: runnable exe + 256x256 icon + manifest (Tools / Modpack).
       - name: Hexium / Gale package
         id: hexium
@@ -122,14 +136,18 @@ jobs:
           make_latest: "true"
           files: |
             ${{ steps.zip.outputs.zip }}
+            ${{ steps.linux.outputs.tar }}
             ${{ steps.hexium.outputs.zip }}
           body: |
             ## Drakes Asset Forge ${{ steps.ver.outputs.version }}
 
-            Make Valheim items, build pieces and reskins without Unity. Windows, no .NET install needed.
+            Make Valheim items, build pieces and reskins without Unity. Windows and Linux, no .NET install needed.
 
             ### Portable
-            **Download** `${{ steps.zip.outputs.zip }}`, unzip anywhere, run `DrakesAssetForge.exe`.
+            **Windows:** download `${{ steps.zip.outputs.zip }}`, unzip anywhere, run `DrakesAssetForge.exe`.
+
+            **Linux (x64):** download `${{ steps.linux.outputs.tar }}`, then `tar -xzf` it and run `DrakesAssetForge/DrakesAssetForge`.
+            It finds Valheim in Steam's Linux libraries (native, Flatpak, Snap) and Gale profiles under `~/.local/share`.
 
             ### Hexium / Gale (exe + icon + modpack package)
             Import **`${{ steps.hexium.outputs.zip }}`** (or install from Hexium when published).

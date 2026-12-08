@@ -454,7 +454,15 @@ internal static class Screenshots
                 Save(window, outDir, "a2-browse-boar-paused");
             }
 
+            // Fold PIECES and ITEMS (clicking a header), leaving CREATURES.
+            foreach (var header in new[] { "PIECES", "ITEMS" })
+            {
+                vm.Browse.SelectedCategory = vm.Browse.Categories.FirstOrDefault(c => c.Label == header);
+                await Settle(window, 200);
+            }
             vm.Browse.SelectedCategory = vm.Browse.Categories.FirstOrDefault(c => c.Label == "All creatures");
+            await Settle(window, 300);
+            Console.WriteLine("categories shown: " + string.Join(", ", vm.Browse.Categories.Select(c => c.IsHeader ? c.Arrow + c.Label : c.Label)));
             vm.Browse.Search = "Troll";
             await Settle(window, 500);
             vm.Browse.Selected = vm.Browse.Results.FirstOrDefault(t => t.Name == "Troll");
@@ -465,6 +473,13 @@ internal static class Screenshots
                 await Settle(window, 1500);
                 Console.WriteLine($"troll: {troll.Selected} playing={troll.IsPlaying} note={troll.Note}");
                 Save(window, outDir, "a3-browse-troll-humanoid");
+                // Unfold them again (the harness never saves settings, but leave the screen as found).
+                foreach (var header in new[] { "PIECES", "ITEMS" })
+                {
+                    vm.Browse.SelectedCategory = vm.Browse.Categories.FirstOrDefault(c => c.Label == header);
+                    await Settle(window, 200);
+                }
+                Console.WriteLine("after unfolding: " + vm.Browse.Categories.Count + " rows, filter still creatures: " + (vm.Browse.Results.FirstOrDefault()?.Entry.Kind));
             }
 
             if (packToCopy != null)

@@ -11,9 +11,11 @@
             <ListBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Margin="6,10">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:CategoryOption">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding Label}" Classes.h="{Binding IsHeader}" Margin="{Binding IsHeader, Converter={x:Static views:Converters.HeaderMargin}}" />
-                            <TextBlock Grid.Column="1" Text="{Binding CountText}" Classes="mono" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="{Binding IsHeader, Converter={x:Static views:Converters.HeaderMargin}}"
+                              ToolTip.Tip="{Binding IsHeader, Converter={x:Static views:Converters.SectionTip}}">
+                            <TextBlock Text="{Binding Arrow}" Classes="h" Width="14" IsVisible="{Binding IsHeader}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Label}" Classes.h="{Binding IsHeader}" />
+                            <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="mono" Classes.h="{Binding IsHeader}" />
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

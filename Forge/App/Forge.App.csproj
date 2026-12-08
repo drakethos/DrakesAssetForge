@@ -6,9 +6,15 @@
     <RootNamespace>DrakesForge.App</RootNamespace>
     <AssemblyName>DrakesAssetForge</AssemblyName>
     <!-- Release tag app-v{Version} must match (checked by .github/workflows/release.yml). -->
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Product>Drakes Asset Forge</Product>
     <Authors>DrakeMods</Authors>
+    <!-- Version info in the exe (Properties → Details): virus scanners (Hexium uses VirusTotal) treat signed-off,
+         described binaries better than blank ones. -->
+    <Company>DrakeMods</Company>
+    <AssemblyTitle>Drakes Asset Forge</AssemblyTitle>
+    <Description>Desktop app to make Valheim items, pieces and reskins without Unity.</Description>
+    <Copyright>Copyright (c) 2026 drakethos (MIT License)</Copyright>
     <ApplicationIcon>Assets\assetforge.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

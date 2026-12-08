@@ -7,6 +7,12 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Release tag runtime-v{Version} must match (checked by .github/workflows/release.yml). -->
     <Version>0.5.0</Version>
+    <Product>Drakes Forge Runtime</Product>
+    <Company>DrakeMods</Company>
+    <Authors>DrakeMods</Authors>
+    <AssemblyTitle>Drakes Forge Runtime</AssemblyTitle>
+    <Description>BepInEx mod that loads Drakes Asset Forge packs into Valheim.</Description>
+    <Copyright>Copyright (c) 2026 drakethos (MIT License)</Copyright>
     <!-- Thunderstore-style plugin folder so the dev deploy matches a real install. -->
     <ForgePluginFolder>DrakeMods-DrakesForgeRuntime</ForgePluginFolder>
   </PropertyGroup>

@@ -45,7 +45,7 @@ public sealed partial class AnimationPlayer : ObservableObject
     public DecodedAnimation? Current { get; private set; }
     public string PlayLabel => IsPlaying ? "❚❚" : "▶";
     public string TimeText => Current == null ? "" : $"{Time:0.00} / {Length:0.00} s{(Current.Loop ? "" : " (once)")}";
-    public bool CanPlay => Current != null;
+    public bool CanPlay => Current is { IsHumanoid: false, Tracks.Count: > 0 };
 
     /// <summary>Which prefab's animations to offer (null: none). Keeps the selection if the new prefab has it.</summary>
     public void Use(PrefabInfo? info)

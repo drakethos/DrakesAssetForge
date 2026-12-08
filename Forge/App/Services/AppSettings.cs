@@ -23,6 +23,8 @@ public static class AppSettings
     public static int PushListSize { get; set; } = 5;
     /// <summary>Hold moves are typed and shown in centimetres (true) or metres (false). Stored in metres either way.</summary>
     public static bool MoveInCentimetres { get; set; }
+    /// <summary>Browse sections folded away ("PIECES", "ITEMS", "CREATURES").</summary>
+    public static List<string> CollapsedBrowseSections { get; } = new();
 
     public static void Load()
     {
@@ -40,6 +42,10 @@ public static class AppSettings
             PushChosen = json["pushChosen"]?.AsBool() ?? PushFolder != null;
             PushListSize = (int)(json["pushListSize"]?.AsNumber() ?? PushListSize);
             MoveInCentimetres = json["moveInCm"]?.AsBool() ?? false;
+            CollapsedBrowseSections.Clear();
+            foreach (var section in json["collapsedBrowseSections"]?.Items ?? Array.Empty<JsonValue>())
+                if (section.AsString() is { } name)
+                    CollapsedBrowseSections.Add(name);
             PinnedPushFolders.Clear();
             foreach (var pin in json["pinnedPushFolders"]?.Items ?? Array.Empty<JsonValue>())
                 if (pin.AsString() is { } folder)
@@ -79,6 +85,10 @@ public static class AppSettings
             foreach (var pin in PinnedPushFolders)
                 pins.Add(pin);
             json.Set("pinnedPushFolders", pins);
+            var collapsed = JsonValue.NewArray();
+            foreach (var section in CollapsedBrowseSections)
+                collapsed.Add(section);
+            json.Set("collapsedBrowseSections", collapsed);
             File.WriteAllText(FilePath, json.ToJson());
         }
         catch (IOException)

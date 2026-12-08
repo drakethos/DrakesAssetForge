@@ -419,6 +419,99 @@ internal static class Screenshots
     }
 
     /// <summary>Lets background loads finish and the UI catch up.</summary>
+    /// <summary>
+    /// Animation playback and pack-list exports: the Boar walking in Browse; then, on a scratch copy of
+    /// <paramref name="packToCopy"/>, a creature with a rigged model file walking in the editor, and Export all.
+    /// </summary>
+    public static int RunAnimation(string outDir, string? packToCopy)
+    {
+        Directory.CreateDirectory(outDir);
+        AppSettings.Load();
+        AppSettings.ReadOnly = true;
+        using var session = HeadlessUnitTestSession.StartNew(typeof(HeadlessEntry));
+        return session.Dispatch(async () =>
+        {
+            var vm = new MainViewModel { LivePush = false };
+            var window = new MainWindow { DataContext = vm, Width = 1440, Height = 900 };
+            window.Show();
+            vm.OpenValheim(null);
+            vm.GoTo(Step.Browse);
+            vm.Browse.Search = "Boar";
+            await Settle(window, 6000);
+            vm.Browse.Selected = vm.Browse.Results.FirstOrDefault(t => t.Name == "Boar");
+            await Settle(window, 5000);
+            var player = vm.Browse.Preview?.Player;
+            Console.WriteLine($"browse: {player?.Animations.Count ?? 0} animations listed");
+            if (player != null)
+            {
+                player.Selected = "BWalk";
+                await Settle(window, 1500);
+                Console.WriteLine($"browse: playing={player.IsPlaying} time={player.Time:0.00}/{player.Length:0.00} note={player.Note}");
+                Save(window, outDir, "a1-browse-boar-walk");
+                player.TogglePlayCommand.Execute(null);
+                player.Time = 0.5;
+                await Settle(window, 300);
+                Save(window, outDir, "a2-browse-boar-paused");
+            }
+
+            vm.Browse.SelectedCategory = vm.Browse.Categories.FirstOrDefault(c => c.Label == "All creatures");
+            vm.Browse.Search = "Troll";
+            await Settle(window, 500);
+            vm.Browse.Selected = vm.Browse.Results.FirstOrDefault(t => t.Name == "Troll");
+            await Settle(window, 5000);
+            if (vm.Browse.Preview?.Player is { } troll)
+            {
+                troll.Selected = troll.Animations.FirstOrDefault(a => a != AnimationPlayer.RestPose) ?? AnimationPlayer.RestPose;
+                await Settle(window, 1500);
+                Console.WriteLine($"troll: {troll.Selected} playing={troll.IsPlaying} note={troll.Note}");
+                Save(window, outDir, "a3-browse-troll-humanoid");
+            }
+
+            if (packToCopy != null)
+            {
+                var scratch = Path.Combine(Path.GetTempPath(), "forge-screens-anim-pack");
+                if (Directory.Exists(scratch))
+                    Directory.Delete(scratch, true);
+                CopyDirectory(packToCopy, scratch);
+                vm.Pack = PackProject.Open(scratch);
+                vm.GoTo(Step.Workspace);
+                await Settle(window, 1000);
+                vm.Workspace.Selected = vm.Workspace.Items.FirstOrDefault(i => i.Recipe.Id == "forge_test_longboar");
+                await Settle(window, 6000);
+                var editor = vm.Workspace.Editor;
+                Console.WriteLine($"editor: {editor?.Id} player={(editor?.Player == null ? "none" : $"{editor.Player.Animations.Count} animations")}");
+                if (editor?.Player is { } ep)
+                {
+                    ep.Selected = "BRun";
+                    await Settle(window, 1500);
+                    Console.WriteLine($"editor: playing={ep.IsPlaying} time={ep.Time:0.00} note={ep.Note}");
+                    Save(window, outDir, "a4-editor-longboar-run");
+                    ep.Stop();
+                }
+                if (editor != null)
+                {
+                    vm.Workspace.ExportAllCommand.Execute(null);
+                    await Settle(window, 6000);
+                    Console.WriteLine($"export: {vm.Status}");
+                    Console.WriteLine($"export folder: {editor.ExportFolder}");
+                    if (Directory.Exists(editor.ExportFolder))
+                        foreach (var f in Directory.GetFiles(editor.ExportFolder, "*", SearchOption.AllDirectories))
+                            Console.WriteLine($"  {Path.GetRelativePath(editor.ExportFolder, f)} {new FileInfo(f).Length:N0} bytes");
+                }
+            }
+            return 0;
+        }, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    private static void CopyDirectory(string from, string to)
+    {
+        foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), true);
+    }
+
     private static async Task Settle(MainWindow window, int ms)
     {
         var until = DateTime.UtcNow.AddMilliseconds(ms);

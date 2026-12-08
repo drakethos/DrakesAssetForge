@@ -1,0 +1,19 @@
+{
+  "name": "FR-10 rigged model file: Forge's own boar export bends with the boar's skeleton",
+  "description": "forge_test_rigboar uses Forge's rigged Boar.glb as look.mesh.file. Both parts are skinned onto the spawned boar's own 34 bones, the vanilla body is off, the posed mesh is the same size as the vanilla one, and the boar's animation moves it.",
+  "steps": [
+    { "do": "spawn", "prefab": "forge_test_rigboar", "dz": 6, "as": "rigboar" },
+    { "do": "wait", "seconds": 1 },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_rigboar" }, "contains": "bones=68;bound=68;", "label": "every bone slot bound to this boar's skeleton", "stop": true },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_rigboar" }, "contains": "skinned=2;", "label": "both rigged parts drawing" },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_rigboar" }, "contains": "vanillaOn=0", "label": "vanilla body hidden" },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_rigboar" }, "contains": "size=1.00", "label": "posed exactly like the vanilla body" },
+    { "do": "wait", "seconds": 1.5 },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_rigboar" }, "contains": "moved=yes", "label": "the boar's animation moves the mesh" },
+    { "do": "lookat", "target": "rigboar", "distance": 4 },
+    { "do": "wait", "seconds": 0.5 },
+    { "do": "screenshot", "label": "rigged boar" },
+    { "do": "destroy", "target": "rigboar" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

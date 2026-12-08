@@ -63,6 +63,8 @@ internal static class InstanceSync
 
             CopyEffects(prefab, instance);
             ReplaceChild(prefab, instance, GameNames.VisualChild);
+            ReplaceChild(prefab, instance, GameNames.SkinChild);
+            Skinning.Rebind(prefab, instance);
             HoldPose.CopyToInstance(prefab, instance);
             ReplaceChild(prefab, instance, GameNames.GlowChild);
             ReplaceChild(prefab, instance, GameNames.SpritesChild);
@@ -214,8 +216,8 @@ internal static class InstanceSync
     private static void ReplaceChild(GameObject prefab, GameObject instance, string name)
     {
         // The visual child lives under the visual root (attach for items); other children under the prefab root.
-        var from = name == GameNames.VisualChild ? Parts.VisualRoot(prefab) : prefab.transform;
-        var to = name == GameNames.VisualChild ? Parts.VisualRoot(instance) : instance.transform;
+        var from = name == GameNames.VisualChild ? Parts.VisualRoot(prefab) : name == GameNames.SkinChild ? Skinning.Holder(prefab) : prefab.transform;
+        var to = name == GameNames.VisualChild ? Parts.VisualRoot(instance) : name == GameNames.SkinChild ? Skinning.Holder(instance) : instance.transform;
         LookBaseline.DestroyChild(to.gameObject, name);
         var source = from.Find(name);
         if (source == null)

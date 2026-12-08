@@ -27,6 +27,8 @@ public static class PrefabReader
         public Quaternion LocalRotation { get; init; } = Quaternion.Identity;
         public Vector3 LocalScale { get; init; } = Vector3.One;
         public required List<AssetExternal> Components { get; init; }
+        /// <summary>Its Transform asset (bundle file, path id): how skinned meshes name their bones.</summary>
+        public (string, long)? TransformKey { get; init; }
     }
 
     private sealed class Walker
@@ -36,6 +38,7 @@ public static class PrefabReader
         private readonly Dictionary<(string, long), MaterialInfo> _materials = new();
         private readonly Dictionary<(string, long), string> _shaders = new();
         private readonly Dictionary<(string, long), string> _scriptNames = new();
+        private readonly Dictionary<(string, long), string> _transformPaths = new();
 
         public Walker(AssetSession session)
         {
@@ -50,6 +53,9 @@ public static class PrefabReader
 
             var nodes = new List<Node>();
             Walk(file, rootGo, "", Matrix4x4.Identity, true, true, isRoot: true, nodes);
+            foreach (var n in nodes)
+                if (n.TransformKey is { } key)
+                    _transformPaths[key] = n.Path;
 
             var lowerLods = LowerLodRenderers(nodes);
             var renderers = new List<RendererInfo>();
@@ -63,6 +69,29 @@ public static class PrefabReader
                     else if (ReadEffect(node, component) is { } effect)
                         ((AssetClassID)component.info.TypeId == AssetClassID.Light ? lights : particles).Add(effect);
                 }
+
+            // The first Animator: its controller's clips, and the avatar that names the bones they move.
+            string? animatorPath = null;
+            AssetRef? avatar = null;
+            var animations = new List<AnimationInfo>();
+            foreach (var node in nodes)
+            {
+                var animator = node.Components.FirstOrDefault(c => (AssetClassID)c.info.TypeId == AssetClassID.Animator);
+                if (animator.baseField == null)
+                    continue;
+                animatorPath = node.Path;
+                try
+                {
+                    animations = AnimationReader.Clips(_session, animator.file, animator.baseField);
+                    var av = _session.Ext(animator.file, animator.baseField["m_Avatar"], true);
+                    avatar = av.info != null ? new AssetRef(av.file, av.info.PathId) : null;
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NullReferenceException or IndexOutOfRangeException or ArgumentException)
+                {
+                    // no animations to preview
+                }
+                break;
+            }
 
             var scripts = new List<string>();
             var components = new List<ComponentInfo>();
@@ -103,6 +132,13 @@ public static class PrefabReader
                     .Where(n => n.Path.Length > 0 && !n.Path.Contains('/') && (n.Tag == SnapPointTag || n.Path.Contains("snappoint", StringComparison.OrdinalIgnoreCase)))
                     .Select(n => n.ToRoot.Translation)
                     .ToList(),
+                AnimatorPath = animatorPath,
+                Animations = animations,
+                Avatar = avatar,
+                Transforms = nodes.Select(n => new TransformInfo
+                {
+                    Path = n.Path, ToRoot = n.ToRoot, LocalPosition = n.LocalPosition, LocalRotation = n.LocalRotation, LocalScale = n.LocalScale
+                }).ToList(),
                 Colliders = nodes.SelectMany(n => n.Components.Select(c => ReadCollider(n, c))).Where(c => c != null).Select(c => c!).ToList()
             };
         }
@@ -248,6 +284,7 @@ public static class PrefabReader
                 LocalPosition = local == null ? Vector3.Zero : new Vector3(local["m_LocalPosition"]["x"].AsFloat, local["m_LocalPosition"]["y"].AsFloat, local["m_LocalPosition"]["z"].AsFloat),
                 LocalRotation = local == null ? Quaternion.Identity : new Quaternion(local["m_LocalRotation"]["x"].AsFloat, local["m_LocalRotation"]["y"].AsFloat, local["m_LocalRotation"]["z"].AsFloat, local["m_LocalRotation"]["w"].AsFloat),
                 LocalScale = local == null ? Vector3.One : new Vector3(local["m_LocalScale"]["x"].AsFloat, local["m_LocalScale"]["y"].AsFloat, local["m_LocalScale"]["z"].AsFloat),
+                TransformKey = transform == null ? null : (transform.Value.file.name, transform.Value.info.PathId),
             });
 
             if (transform == null)
@@ -332,9 +369,13 @@ public static class PrefabReader
 
             var bf = component.baseField;
             AssetExternal mesh = default;
+            List<string?>? bones = null;
+            string? rootBone = null;
             if (type == AssetClassID.SkinnedMeshRenderer)
             {
                 mesh = _session.Ext(component.file, bf["m_Mesh"], true);
+                bones = bf["m_Bones.Array"].Children.Select(b => BonePath(component.file, b)).ToList();
+                rootBone = BonePath(component.file, bf["m_RootBone"]);
             }
             else
             {
@@ -360,8 +401,19 @@ public static class PrefabReader
                 ToRoot = node.ToRoot,
                 MeshName = mesh.info != null ? AssetName(mesh) : "(none)",
                 Mesh = mesh.info != null ? new AssetRef(mesh.file!, mesh.info.PathId) : null,
-                Materials = materials
+                Materials = materials,
+                Bones = bones ?? (IReadOnlyList<string?>)Array.Empty<string?>(),
+                RootBone = rootBone
             };
+        }
+
+        /// <summary>A bone pointer as the path of its node in this prefab, or null if it points outside it (worn armour).</summary>
+        private string? BonePath(AssetsFileInstance file, AssetTypeValueField ptr)
+        {
+            if (ptr.IsDummy || ptr["m_PathID"].AsLong == 0)
+                return null;
+            var t = _session.Ext(file, ptr, true);
+            return t.info != null && _transformPaths.TryGetValue((t.file.name, t.info.PathId), out var path) ? path : null;
         }
 
         private MaterialInfo ReadMaterial(AssetsFileInstance file, AssetTypeValueField ptr)

@@ -28,8 +28,12 @@ public sealed partial class VanillaPreviewViewModel : ObservableObject
     {
         Entry = entry;
         _vanilla = vanilla;
+        Player = new AnimationPlayer(vanilla);
         _ = LoadAsync(vanilla);
     }
+
+    /// <summary>Plays the creature's animations in the viewport (rigged models only).</summary>
+    public AnimationPlayer Player { get; }
 
     /// <summary>Outcome of the last Export .glb, shown under the title.</summary>
     [ObservableProperty] private string? _exportStatus;
@@ -48,7 +52,7 @@ public sealed partial class VanillaPreviewViewModel : ObservableObject
             var model = await _vanilla.LoadModelForExportAsync(Entry, GlbExport.TextureSize)
                         ?? throw new InvalidOperationException("This prefab has no model.");
             var result = await Task.Run(() => GlbExport.Write(model, path, worn));
-            ExportStatus = $"Saved {Path.GetFileName(path)}: {result.Triangles:N0} tris, {result.Materials} materials, {result.Textures} textures.";
+            ExportStatus = $"Saved {Path.GetFileName(path)}: {result.Triangles:N0} tris, {result.Materials} materials, {result.Textures} textures{(result.Bones > 0 ? $", rigged ({result.Bones} bones)" : "")}.";
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or GlbException)
         {
@@ -86,6 +90,8 @@ public sealed partial class VanillaPreviewViewModel : ObservableObject
 
     partial void OnModeChanged(string value)
     {
+        if (value != "Model")
+            Player.Stop();
         OnPropertyChanged(nameof(ModeModel));
         OnPropertyChanged(nameof(ModeMaterials));
         OnPropertyChanged(nameof(ModeIcon));
@@ -104,6 +110,11 @@ public sealed partial class VanillaPreviewViewModel : ObservableObject
             if (model != null)
             {
                 Parts = model.Parts;
+                if (model.Skins.Count > 0)
+                {
+                    Player.PoseChanged += () => Parts = Player.Pose(model.Parts, model.Skins, model.Transforms);
+                    Player.Use(preview.Info);
+                }
                 Look = slot => SoftwareRenderer.DefaultLook(model, slot);
                 // Only what's actually visible (skip snow caps, worn/broken variants, lower LODs).
                 var visibleSlots = model.Parts.Select(p => p.MaterialSlot).ToHashSet();

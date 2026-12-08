@@ -338,6 +338,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
         OnPropertyChanged(nameof(HasModelFile));
         LoadFileModel();
         BuildMaterialEditors();
+        SetUpPlayer();
         Refresh();
         ScheduleSave();
     }
@@ -923,6 +924,32 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
     private VanillaPreview? _base;
     private VanillaPreview? _meshSource;
 
+    /// <summary>
+    /// The base creature's animations, played on the shown model when it's rigged: the base's own mesh, or a model file
+    /// whose bones carry the base's bone names (what Forge Runtime binds in game). Null until the base has loaded.
+    /// </summary>
+    [ObservableProperty] private AnimationPlayer? _player;
+
+    /// <summary>Sets up playback when the base has animations and the shown model has a rig to bend.</summary>
+    private void SetUpPlayer()
+    {
+        var model = ShownModel;
+        var playable = Vanilla != null && _base?.Info.Animations.Count > 0 && model?.Skins.Count > 0
+                       && (ReferenceEquals(model, _base?.Model) || ReferenceEquals(model, _fileModel));
+        if (!playable)
+        {
+            Player?.Stop();
+            Player = null;
+            return;
+        }
+        if (Player == null)
+        {
+            Player = new AnimationPlayer(Vanilla!);
+            Player.PoseChanged += Refresh;
+        }
+        Player.Use(_base!.Info);
+    }
+
     private async Task LoadBaseAsync()
     {
         if (Vanilla?.TryLoadPreviewAsync(Recipe.Base) is not { } task)
@@ -957,6 +984,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
         BuildMaterialEditors();
         LoadIcon();
         _loading = false;
+        SetUpPlayer();
         Refresh();
     }
 
@@ -1045,6 +1073,9 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
 
         var worn = ShowWorn && model.WornParts.Count > 0;
         var parts = (worn ? model.WornParts : model.Parts).ToList();
+        // Animation: bend the rigged parts first, so scale, kitbash and hiding apply to the posed model as in game.
+        if (!worn && Player != null && _base != null)
+            parts = Player.Pose(parts, model.Skins, _base.Info.Transforms).ToList();
         var hidden = HiddenMeshPaths();
         if (hidden.Count > 0 && ReferenceEquals(model, _base?.Model))
             parts.RemoveAll(p => hidden.Contains(RendererPath(p.Name)));
@@ -1230,6 +1261,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
     {
         await LoadMeshSourceAsync();
         BuildMaterialEditors();
+        SetUpPlayer();
         Refresh();
         ScheduleSave();
     }
@@ -1435,6 +1467,156 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
 
     public void Status(string text) => _main.Status = text;
 
+    // ---- export (right-click in the pack list) ----
+
+    /// <summary>Where this item's exports go: …/Exports/&lt;id&gt; next to the packs folder.</summary>
+    public string ExportFolder => Path.Combine(Path.GetDirectoryName(PackProject.DefaultPacksDirectory)!, "Exports", Recipe.Id);
+
+    private async Task<VanillaModel?> LoadedModelAsync()
+    {
+        for (var i = 0; i < 300 && _loading; i++)
+            await Task.Delay(50);
+        return _fileModel ?? _meshSource?.Model ?? _base?.Model;
+    }
+
+    /// <summary>
+    /// The item as it looks in game, as a .glb: its model (or model file / borrowed mesh), hidden meshes left out, kitbash
+    /// parts and sprites added, scale applied, materials with their overrides as the viewport draws them. Unscaled rigged
+    /// models keep their skeleton.
+    /// </summary>
+    public async Task<string?> ExportModelAsync()
+    {
+        var model = await LoadedModelAsync();
+        if (model == null)
+        {
+            Status($"Couldn't export {Recipe.Id}: its model hasn't loaded.");
+            return null;
+        }
+
+        var scale = ViewScale * HoldScaleVector;
+        var keepRig = scale == Vector3.One;
+        var toModel = Matrix4x4.CreateScale(scale);
+        var parts = new List<ModelPart>();
+        if (!HideMesh)
+        {
+            var hidden = ReferenceEquals(model, _base?.Model) ? HiddenMeshPaths() : new HashSet<string>();
+            foreach (var p in model.Parts.Where(p => !hidden.Contains(RendererPath(p.Name))))
+                parts.Add(keepRig ? p : PartRow.Transform(p, toModel, Matrix4x4.Identity, p.MaterialSlot));
+        }
+        parts.AddRange(PartRows.SelectMany((row, i) => row.ViewParts(i)).Select(p => keepRig ? p : PartRow.Transform(p, toModel, Matrix4x4.Identity, p.MaterialSlot)));
+        var sprites = Sprites.Where(s => !s.IsMissing).ToList();
+        var spriteScale = IsItem ? Vector3.One : ViewScale;
+        parts.AddRange(sprites.Select((s, i) =>
+        {
+            var part = s.ToPart(SpriteRow.SlotBase + i);
+            return spriteScale == Vector3.One ? part : PartRow.Transform(part, Matrix4x4.CreateScale(spriteScale), Matrix4x4.Identity, part.MaterialSlot);
+        }));
+        if (parts.Count == 0)
+        {
+            Status($"Couldn't export {Recipe.Id}: nothing is shown (mesh hidden and no parts or sprites).");
+            return null;
+        }
+
+        var look = Look;
+        var rows = PartRows.ToList();
+        string NameOf(int slot)
+        {
+            if (slot >= PartRow.SlotBase)
+            {
+                var row = rows.ElementAtOrDefault((slot - PartRow.SlotBase) / PartRow.SlotStride);
+                var local = (slot - PartRow.SlotBase) % PartRow.SlotStride;
+                return $"{row?.Prefab ?? "part"} {row?.Model?.Materials.ElementAtOrDefault(local)?.Info.Name ?? "material"}";
+            }
+            if (slot >= SpriteRow.SlotBase)
+                return "sprite " + Path.GetFileNameWithoutExtension(sprites.ElementAtOrDefault(slot - SpriteRow.SlotBase)?.File ?? "image");
+            return model.Materials.ElementAtOrDefault(slot)?.Info.Name ?? "default";
+        }
+
+        try
+        {
+            var path = Path.Combine(ExportFolder, Recipe.Id + ".glb");
+            var result = await Task.Run(() => GlbExport.WriteParts(parts, slot =>
+            {
+                var l = look?.Invoke(slot) ?? SoftwareRenderer.DefaultLook(model, slot);
+                return new GlbExport.SlotMaterial(NameOf(slot), l.Color, l.Albedo, l.Translucent);
+            }, keepRig ? model : null, path));
+            Status($"Exported {Recipe.Id}.glb: {result.Triangles:N0} tris, {result.Materials} materials{(result.Bones > 0 ? $", rigged ({result.Bones} bones)" : "")}. Textures are the viewport's; Export textures gives full size.");
+            return path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or GlbException)
+        {
+            Status($"Couldn't export {Recipe.Id}: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Every texture of the item's materials at full size (textures/&lt;material&gt;&lt;slot&gt;.png), the pack's own
+    /// replacement textures, and the icon. Returns the folder, or null if nothing was written.
+    /// </summary>
+    public async Task<string?> ExportTexturesAsync()
+    {
+        var model = await LoadedModelAsync();
+        if (model == null)
+        {
+            Status($"Couldn't export {Recipe.Id}: its model hasn't loaded.");
+            return null;
+        }
+
+        var folder = Path.Combine(ExportFolder, "textures");
+        var written = 0;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            foreach (var m in model.Materials.GroupBy(m => m.Info.Name).Select(g => g.First()))
+            {
+                IReadOnlyDictionary<string, RgbaImage> images;
+                try
+                {
+                    images = Vanilla != null && ReferenceEquals(model, _fileModel) == false
+                        ? await Vanilla.LoadTexturesAsync(m.Info, 4096)
+                        : new Dictionary<string, RgbaImage>();
+                }
+                catch (Exception)
+                {
+                    images = new Dictionary<string, RgbaImage>();
+                }
+                if (images.Count == 0 && m.Albedo != null)
+                    images = new Dictionary<string, RgbaImage> { ["_MainTex"] = m.Albedo };
+                foreach (var (slot, image) in images)
+                {
+                    Images.SavePng(image, Path.Combine(folder, Safe(m.Info.Name) + slot + ".png"));
+                    written++;
+                }
+            }
+
+            foreach (var file in Recipe.Look.Materials.SelectMany(o => o.Textures.Values).Concat(Recipe.Look.Sprites.Select(s => s.File)).Where(f => f.Length > 0).Distinct())
+                if (Pack?.FullPath(file) is { } source && File.Exists(source))
+                {
+                    File.Copy(source, Path.Combine(folder, "pack_" + Path.GetFileName(source)), true);
+                    written++;
+                }
+
+            var icon = IconFile.Length > 0 ? Images.LoadFile(Pack?.FullPath(IconFile)) : _base?.Icon;
+            if (icon != null)
+            {
+                Images.SavePng(Tinted(icon), Path.Combine(ExportFolder, Recipe.Id + "_icon.png"));
+                written++;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Status($"Couldn't export {Recipe.Id}'s textures: {ex.Message}");
+            return null;
+        }
+
+        Status(written == 0 ? $"{Recipe.Id} has no textures to export." : $"Exported {written} texture file(s) for {Recipe.Id} to {folder}.");
+        return written == 0 ? null : folder;
+    }
+
+    private static string Safe(string name) =>
+        string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
+
     public void OpenMaterialPicker(MaterialEditor editor) =>
         _main.Workspace.Picker = editor.IsArmor
             ? new AssetPickerViewModel(_main, PickerMode.ArmorLook, "Borrow another armour's body look", (prefab, _) => editor.SetBorrow(prefab, null))
@@ -1469,6 +1651,7 @@ public sealed partial class ItemEditorViewModel : ObservableObject, IMarkerEdito
         // materials by hand and save, which also live-pushes it.
         LoadFileModel();
         BuildMaterialEditors();
+        SetUpPlayer();
         Refresh();
         ScheduleSave();
         Status($"Reloaded {relative}.");

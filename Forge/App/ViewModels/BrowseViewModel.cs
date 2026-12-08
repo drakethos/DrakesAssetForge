@@ -83,6 +83,7 @@ public sealed partial class BrowseViewModel : ObservableObject
         Results.Clear();
         WorkingList.Clear();
         _tiles.Clear();
+        Preview?.Player.Stop();
         Preview = null;
         var vanilla = _main.Vanilla;
         if (vanilla == null)
@@ -135,8 +136,10 @@ public sealed partial class BrowseViewModel : ObservableObject
 
     partial void OnSelectedChanged(VanillaTile? value)
     {
-        if (value != null && _main.Vanilla != null)
-            Preview = new VanillaPreviewViewModel(value.Entry, _main.Vanilla);
+        if (value == null || _main.Vanilla == null)
+            return;
+        Preview?.Player.Stop();
+        Preview = new VanillaPreviewViewModel(value.Entry, _main.Vanilla);
     }
 
     private void Filter()

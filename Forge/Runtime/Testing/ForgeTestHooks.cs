@@ -129,6 +129,82 @@ internal static class ForgeTestHooks
             ? "none"
             : string.Join(",", requirements.Select(r => (r?.m_resItem != null ? r.m_resItem.name : "NULL") + ":" + (r?.m_amount ?? 0)).ToArray());
 
+    private static readonly Dictionary<int, Vector3[]> LastPose = new();
+
+    /// <summary>
+    /// A spawned rigged creature (the nearest instance of the prefab to the player), as "key=value;…" (sorted):
+    /// skinned (Forge skinned parts drawing), bones (their bone slots), bound (slots on this instance's own skeleton),
+    /// vanillaOn (vanilla renderers still drawing), size (posed size / the hidden vanilla body's posed size, 2 decimals),
+    /// moved (yes/no since the last call for this instance, or first). Call twice with a wait between to see animation.
+    /// </summary>
+    [TestHook("forge.skinReport")]
+    private static string SkinReport(string prefab)
+    {
+        var player = Player.m_localPlayer;
+        var instance = UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsSortMode.None)
+            .Where(v => v != null && GameNames.PrefabName(v.gameObject.name) == prefab)
+            .OrderBy(v => player != null ? Vector3.Distance(v.transform.position, player.transform.position) : 0f)
+            .Select(v => v.gameObject)
+            .FirstOrDefault() ?? throw new InvalidOperationException($"no '{prefab}' in the world (spawn one first)");
+
+        var holder = Skinning.Holder(instance).Find(GameNames.SkinChild);
+        var ours = holder != null ? holder.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.enabled).ToList() : new List<SkinnedMeshRenderer>();
+        var vanilla = LookApplier.VisualRenderers(instance).Where(r => holder == null || !r.transform.IsChildOf(holder)).ToList();
+        var bones = ours.SelectMany(r => r.bones).ToList();
+        var info = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["skinned"] = ours.Count.ToString(),
+            ["bones"] = bones.Count.ToString(),
+            ["bound"] = bones.Count(b => b != null && b.IsChildOf(instance.transform) && (holder == null || !b.IsChildOf(holder))).ToString(),
+            ["vanillaOn"] = vanilla.Count(r => r.enabled).ToString()
+        };
+
+        var pose = ours.SelectMany(Baked).ToArray();
+        var body = vanilla.OfType<SkinnedMeshRenderer>().OrderByDescending(r => r.sharedMesh != null ? r.sharedMesh.vertexCount : 0).FirstOrDefault();
+        if (pose.Length > 0 && body != null)
+            info["size"] = (Size(pose) / Mathf.Max(Size(Baked(body)), 1e-4f)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+        var id = instance.GetInstanceID();
+        if (!LastPose.TryGetValue(id, out var last) || last.Length != pose.Length)
+            info["moved"] = "first";
+        else
+        {
+            var most = 0f;
+            for (var i = 0; i < pose.Length; i++)
+                most = Mathf.Max(most, (pose[i] - last[i]).magnitude);
+            info["moved"] = most > 0.002f ? "yes" : "no";
+        }
+        LastPose[id] = pose;
+        return string.Join(";", info.Select(kv => kv.Key + "=" + kv.Value).ToArray());
+    }
+
+    /// <summary>The renderer's vertices as posed right now, relative to the creature (so walking doesn't count as moving).</summary>
+    private static Vector3[] Baked(SkinnedMeshRenderer r)
+    {
+        var mesh = new Mesh();
+        try
+        {
+            r.BakeMesh(mesh, true);
+            var root = r.transform.root;
+            return mesh.vertices.Select(v => root.InverseTransformPoint(r.transform.TransformPoint(v))).ToArray();
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(mesh);
+        }
+    }
+
+    /// <summary>The longest side of the points' box.</summary>
+    private static float Size(Vector3[] points)
+    {
+        if (points.Length == 0)
+            return 0;
+        var b = new Bounds(points[0], Vector3.zero);
+        foreach (var p in points)
+            b.Encapsulate(p);
+        return Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+    }
+
     /// <summary>
     /// Writes a file inside the push folder (hot reload test): "file" is relative to the push folder
     /// ("ForgeRuntimeTest/items/forge_test_sword.json"), "text" its new content. Returns the full path written.

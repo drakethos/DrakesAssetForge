@@ -41,7 +41,8 @@ internal static class Cli
                 "inspect" when args.Length > 1 => Inspect(args[1], args.Contains("--json")),
                 "validate" when args.Length > 1 => Validate(args[1]),
                 "export-glb" when args.Length > 2 => ExportGlb(args[1], args[2], args.Contains("--worn"), (int)Opt(args, "--texture-size", GlbExport.TextureSize)),
-                "render" when args.Length > 3 => Render(args[1], args[2], args[3], Opt(args, "--yaw", 40), Opt(args, "--pitch", 17), (int)Opt(args, "--size", 512), args.Contains("--worn")),
+                "render" when args.Length > 3 => Render(args[1], args[2], args[3], Opt(args, "--yaw", 40), Opt(args, "--pitch", 17), (int)Opt(args, "--size", 512), args.Contains("--worn"),
+                    Array.IndexOf(args, "--anim") is var ai and >= 0 && ai + 1 < args.Length ? args[ai + 1] : null, Opt(args, "--time", 0)),
                 "new-pack" when args.Length > 4 => NewPack(args[1], args[2], args[3], args[4]),
                 "export-code" when args.Length > 2 => ExportCode(args),
                 "help" or "--help" or "-h" => Print(Usage),
@@ -194,7 +195,7 @@ internal static class Cli
                     ?? throw new InvalidOperationException($"'{prefab}' has no model.");
         var path = Path.GetFullPath(output);
         var result = GlbExport.Write(model, path, worn);
-        Console.WriteLine($"Wrote {path}: {result.Parts} part(s), {result.Triangles:N0} triangles, {result.Materials} material(s), {result.Textures} texture(s).");
+        Console.WriteLine($"Wrote {path}: {result.Parts} part(s), {result.Triangles:N0} triangles, {result.Materials} material(s), {result.Textures} texture(s){(result.Bones > 0 ? $", rigged with {result.Bones} bones" : "")}.");
         foreach (var problem in result.Problems)
             Console.WriteLine("  note: " + problem);
         return 0;
@@ -202,7 +203,7 @@ internal static class Cli
 
     // ---- render ----
 
-    private static int Render(string packFolder, string id, string output, double yaw, double pitch, int size, bool worn)
+    private static int Render(string packFolder, string id, string output, double yaw, double pitch, int size, bool worn, string? animation = null, double time = 0)
     {
         var project = PackProject.Open(packFolder);
         var recipe = project.Recipes.FirstOrDefault(r => r.Id == id) ?? throw new InvalidOperationException($"No recipe '{id}' in {packFolder}.");
@@ -228,7 +229,17 @@ internal static class Cli
             {
                 // Hidden meshes are renderer paths on the base model ("rock_a/mesh#0": the part name minus its submesh).
                 var hidden = recipe.Look.HideMeshes.ToHashSet(StringComparer.Ordinal);
-                parts.AddRange(model.Parts.Where(p => !hidden.Contains(p.Name[..Math.Max(0, p.Name.LastIndexOf('#'))])
+                // --anim: the base creature's animation on the model's rig (a model file's bones by name), as the editor plays it.
+                var shown = model.Parts;
+                if (animation != null)
+                {
+                    var info = basePreview.Info.Animations.FirstOrDefault(a => a.Name == animation)
+                               ?? throw new InvalidOperationException($"'{recipe.Base}' has no animation '{animation}' (has: {string.Join(", ", basePreview.Info.Animations.Select(a => a.Name))}).");
+                    var clip = vanilla.LoadAnimationAsync(basePreview.Info, info).GetAwaiter().GetResult();
+                    shown = Poser.Pose(model.Parts, model.Skins, basePreview.Info.Transforms, clip, (float)time);
+                    Console.WriteLine($"note: posed with {animation} at {time:0.##}s ({clip.Tracks.Count} bone tracks, {model.Skins.Count} skin(s)).");
+                }
+                parts.AddRange(shown.Where(p => !hidden.Contains(p.Name[..Math.Max(0, p.Name.LastIndexOf('#'))])
                     || recipe.Look.Mesh?.Prefab != null));
             }
             // Kitbash parts (vanilla looks; per-part material overrides aren't drawn here).

@@ -24,7 +24,7 @@ if (-not (Test-Path (Join-Path $refs '0Harmony.dll'))) {
     Copy-Item (Get-ChildItem (Join-Path $temp 'bepinexpack') -Recurse -Filter 0Harmony.dll | Select-Object -First 1).FullName $refs
 }
 
-foreach ($dll in 'BepInEx.dll', '0Harmony.dll', 'assembly_valheim.dll', 'assembly_utils.dll', 'SoftReferenceableAssets.dll', 'UnityEngine.CoreModule.dll', 'netstandard.dll') {
+foreach ($dll in 'BepInEx.dll', '0Harmony.dll', 'assembly_valheim.dll', 'assembly_utils.dll', 'SoftReferenceableAssets.dll', 'UnityEngine.CoreModule.dll', 'UnityEngine.AnimationModule.dll', 'netstandard.dll') {
     if (-not (Test-Path (Join-Path $refs $dll))) { throw "Missing $dll in staged references" }
 }
 

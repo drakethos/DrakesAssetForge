@@ -51,13 +51,32 @@ public static class GlbPreview
                 Normals = MirrorX(normals),
                 Uvs = sub.Uvs.Length == sub.Positions.Length / 3 * 2 ? sub.Uvs : new float[sub.Positions.Length / 3 * 2],
                 Indices = ReverseWinding(sub.Indices),
-                MaterialSlot = sub.Material >= 0 && sub.Material < model.Materials.Count ? sub.Material : defaultSlot
+                MaterialSlot = sub.Material >= 0 && sub.Material < model.Materials.Count ? sub.Material : defaultSlot,
+                Skin = sub.Skin,
+                Joints = sub.Joints,
+                Weights = sub.Weights
             };
+        }).ToList();
+
+        // Rigged files: bones by name (the editor poses them on the base creature's skeleton). The inverse bind matrices
+        // are column-major with column vectors, which read row by row is System.Numerics' row-vector form.
+        var skins = model.Skins.Select((skin, i) => new ModelSkin
+        {
+            RendererPath = $"glb skin {i}",
+            Bones = skin.Joints.Select(j => model.Nodes[j].Name ?? $"node {j}").ToList(),
+            BindPoses = Enumerable.Range(0, skin.Joints.Length).Select(j =>
+            {
+                var a = skin.InverseBindMatrices;
+                var o = j * 16;
+                return new System.Numerics.Matrix4x4(a[o], a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6], a[o + 7],
+                    a[o + 8], a[o + 9], a[o + 10], a[o + 11], a[o + 12], a[o + 13], a[o + 14], a[o + 15]);
+            }).ToList()
         }).ToList();
 
         return new VanillaModel
         {
             Parts = parts,
+            Skins = skins,
             Materials = materials,
             Problems = model.Warnings.ToList()
         };

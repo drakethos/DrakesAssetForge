@@ -23,6 +23,23 @@ public sealed class ModelPart
     public required int[] Indices { get; init; }
     /// <summary>Index into <see cref="VanillaModel.Materials"/>, which is also the Forge material slot.</summary>
     public required int MaterialSlot { get; init; }
+    /// <summary>Rigged parts: 4 bone indices (into the skin's bones) and 4 weights per vertex; empty otherwise.</summary>
+    public int[] Joints { get; init; } = Array.Empty<int>();
+    public float[] Weights { get; init; } = Array.Empty<float>();
+    /// <summary>Index into <see cref="VanillaModel.Skins"/>, or -1 for a static part.</summary>
+    public int Skin { get; set; } = -1;
+}
+
+/// <summary>
+/// The bones one skinned renderer is bound to. <see cref="BindPoses"/> take a point in the prefab root's space (as
+/// the parts' positions are, before the viewer's mirroring) to each bone's space at bind time; row-vector form.
+/// </summary>
+public sealed class ModelSkin
+{
+    public required string RendererPath { get; init; }
+    public required IReadOnlyList<string> Bones { get; init; }
+    public required IReadOnlyList<Matrix4x4> BindPoses { get; init; }
+    public string? RootBone { get; init; }
 }
 
 public sealed class ModelMaterial
@@ -37,6 +54,10 @@ public sealed class VanillaModel
     /// <summary>Armour and capes: the mesh as worn on the player (bind pose). Empty for everything else.</summary>
     public IReadOnlyList<ModelPart> WornParts { get; init; } = Array.Empty<ModelPart>();
     public required IReadOnlyList<ModelMaterial> Materials { get; init; }
+    /// <summary>Skeletons of the skinned renderers in <see cref="Parts"/> (worn parts are never rigged: their bones are the player's).</summary>
+    public IReadOnlyList<ModelSkin> Skins { get; init; } = Array.Empty<ModelSkin>();
+    /// <summary>The prefab's hierarchy, for writing skeletons.</summary>
+    public IReadOnlyList<TransformInfo> Transforms { get; init; } = Array.Empty<TransformInfo>();
     public IReadOnlyList<string> Problems { get; init; } = Array.Empty<string>();
     public int TriangleCount => Parts.Sum(p => p.Indices.Length / 3);
 }
@@ -63,6 +84,10 @@ public static class PreviewLoader
             };
         });
 
+    /// <summary>Decodes one of <see cref="PrefabInfo.Animations"/> for posing with <see cref="Poser"/>.</summary>
+    public static DecodedAnimation LoadAnimation(AssetSession session, PrefabInfo info, AnimationInfo animation) =>
+        session.Run(s => AnimationReader.Decode(s, animation, info.AnimatorPath ?? "", info.Transforms.Select(t => t.Path), info.Avatar));
+
     /// <summary>Just the icon (for browser thumbnails).</summary>
     public static RgbaImage? LoadIcon(AssetSession session, VanillaEntry entry) =>
         session.Run(s => PrefabReader.FindIcon(s, entry) is { } sprite ? TryIcon(s, sprite) : null);
@@ -84,16 +109,19 @@ public static class PreviewLoader
             materials.Add(new ModelMaterial { Info = m, Albedo = albedo });
         }
 
+        var skins = new List<ModelSkin>();
         return new VanillaModel
         {
-            Parts = DecodeParts(s, info, r => r.Visible, problems),
-            WornParts = DecodeParts(s, info, r => r.VisibleWorn, problems),
+            Parts = DecodeParts(s, info, r => r.Visible, problems, skins),
+            WornParts = DecodeParts(s, info, r => r.VisibleWorn, problems, null),
+            Skins = skins,
+            Transforms = info.Transforms,
             Materials = materials,
             Problems = problems
         };
     }
 
-    private static List<ModelPart> DecodeParts(AssetSession s, PrefabInfo info, Func<RendererInfo, bool> include, List<string> problems)
+    private static List<ModelPart> DecodeParts(AssetSession s, PrefabInfo info, Func<RendererInfo, bool> include, List<string> problems, List<ModelSkin>? skins)
     {
         var parts = new List<ModelPart>();
         var slot = 0;
@@ -107,11 +135,15 @@ public static class PreviewLoader
             try
             {
                 var mesh = MeshDecoder.Decode(s, renderer.Mesh);
+                var skin = skins != null ? SkinOf(renderer, mesh, skins, problems) : -1;
                 for (var sub = 0; sub < mesh.SubMeshes.Count; sub++)
                 {
                     // Unity reuses the last material for extra submeshes.
                     var materialSlot = firstSlot + Math.Min(sub, Math.Max(renderer.Materials.Count - 1, 0));
-                    parts.Add(mesh.ToPart(sub, renderer.ToRoot, $"{renderer.Path}#{sub}", materialSlot));
+                    var part = mesh.ToPart(sub, renderer.ToRoot, $"{renderer.Path}#{sub}", materialSlot);
+                    if (skin >= 0 && part.Joints.Length > 0)
+                        part.Skin = skin;
+                    parts.Add(part);
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IndexOutOfRangeException or ArgumentException)
@@ -121,6 +153,38 @@ public static class PreviewLoader
         }
 
         return parts;
+    }
+
+    /// <summary>
+    /// The skin of a skinned renderer whose bones are all in the prefab, added to <paramref name="skins"/>; -1 if it
+    /// can't be rigged (a static mesh, or bones outside the prefab). Bind poses move from the renderer's mesh space to
+    /// the prefab root's, like the parts' positions: mesh = root * inverse(rendererToRoot).
+    /// </summary>
+    private static int SkinOf(RendererInfo renderer, MeshDecoder.Decoded mesh, List<ModelSkin> skins, List<string> problems)
+    {
+        if (!renderer.Skinned || mesh.Joints.Length == 0 || renderer.Bones.Count == 0)
+            return -1;
+        if (mesh.BindPoses.Length != renderer.Bones.Count || renderer.Bones.Any(b => b == null))
+        {
+            problems.Add($"{renderer.Path}: its bones aren't all in this prefab, so it's exported unrigged");
+            return -1;
+        }
+        if (mesh.Joints.Any(j => j < 0 || j >= renderer.Bones.Count))
+        {
+            problems.Add($"{renderer.Path}: a vertex refers to a bone it doesn't have, so it's exported unrigged");
+            return -1;
+        }
+
+        if (!Matrix4x4.Invert(renderer.ToRoot, out var rootToMesh))
+            return -1;
+        skins.Add(new ModelSkin
+        {
+            RendererPath = renderer.Path,
+            Bones = renderer.Bones.Select(b => b!).ToList(),
+            BindPoses = mesh.BindPoses.Select(b => rootToMesh * b).ToList(),
+            RootBone = renderer.RootBone
+        });
+        return skins.Count - 1;
     }
 
     /// <summary>

@@ -88,4 +88,77 @@ public class GlbWriterTests
         };
         Assert.Throws<GlbException>(() => GlbWriter.Write(model));
     }
+
+    /// <summary>A two-bone rig: root at the origin, "tip" 1 up and turned 90° about Y (a rotation whose Z flip matters).</summary>
+    private static GlbModel Rigged()
+    {
+        var model = Sample();
+        var turn = (float)Math.Sqrt(0.5);
+        model.Nodes = new[]
+        {
+            new GlbNode { Name = "Boar" },
+            new GlbNode { Name = "Pelvis", Parent = 0, Translation = new[] { 0f, 0.5f, 0.25f } },
+            new GlbNode { Name = "Head", Parent = 1, Translation = new[] { 0f, 0.5f, 0.5f }, Rotation = new[] { 0f, turn, 0f, turn }, Scale = new[] { 1f, 2f, 1f } }
+        };
+        // Bind matrices with a value in every cell, so a wrong flip or a transposed layout shows.
+        var matrices = Enumerable.Range(0, 32).Select(i => i * 0.5f - 3f).ToArray();
+        model.Skins = new[] { new GlbSkin { Joints = new[] { 1, 2 }, InverseBindMatrices = matrices } };
+        model.Submeshes[0].Skin = 0;
+        model.Submeshes[0].Joints = new[] { 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0 };
+        model.Submeshes[0].Weights = new[] { 0.75f, 0.25f, 0, 0, 1, 0, 0, 0, 2, 2, 0, 0 };
+        return model;
+    }
+
+    [Fact]
+    public void RiggedModelKeepsItsSkeletonSkinAndWeights()
+    {
+        var model = Rigged();
+        var read = GlbReader.Read(GlbWriter.Write(model));
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(new[] { "Boar", "Pelvis", "Head" }, read.Nodes.Take(3).Select(n => n.Name));
+        Assert.Equal(new[] { -1, 0, 1 }, read.Nodes.Take(3).Select(n => n.Parent));
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(model.Nodes[i].Translation, read.Nodes[i].Translation);
+            Assert.Equal(model.Nodes[i].Rotation, read.Nodes[i].Rotation);
+            Assert.Equal(model.Nodes[i].Scale, read.Nodes[i].Scale);
+        }
+
+        var skin = Assert.Single(read.Skins);
+        Assert.Equal(new[] { 1, 2 }, skin.Joints);
+        Assert.Equal(model.Skins[0].InverseBindMatrices, skin.InverseBindMatrices);
+
+        var tri = read.Submeshes[0];
+        Assert.Equal(0, tri.Skin);
+        Assert.Equal(model.Submeshes[0].Joints, tri.Joints);
+        // Weights come back normalised (the third vertex's 2 + 2 becomes 0.5 + 0.5).
+        Assert.Equal(new[] { 0.75f, 0.25f, 0, 0, 1, 0, 0, 0, 0.5f, 0.5f, 0, 0 }, tri.Weights);
+        Assert.Equal(model.Submeshes[0].Positions, tri.Positions);
+        Assert.Equal(-1, read.Submeshes[1].Skin);
+        Assert.Empty(read.Submeshes[1].Joints);
+    }
+
+    [Fact]
+    public void RiggedFileFlipsBindMatricesIntoGltfSpace()
+    {
+        var bytes = GlbWriter.Write(Rigged());
+        var json = System.Text.Encoding.UTF8.GetString(bytes, 20, BitConverter.ToInt32(bytes, 12));
+        var doc = DrakesForge.Format.Json.JsonValue.Parse(json.TrimEnd(' '));
+        // Head's local Z position and its quaternion's x, y flip sign; scale doesn't.
+        var head = doc["nodes"]!.Items[2];
+        Assert.Equal(-0.5, head["translation"]!.Items[2].AsNumber());
+        Assert.Equal(-Math.Sqrt(0.5), head["rotation"]!.Items[1].AsNumber()!.Value, 5);
+        Assert.Equal(2.0, head["scale"]!.Items[1].AsNumber());
+        Assert.Equal(0, doc["nodes"]!.Items[3]["skin"]!.AsNumber());
+        Assert.Null(doc["nodes"]!.Items[4]["skin"]);
+    }
+
+    [Fact]
+    public void SkinWithAJointOutsideTheFileIsRefused()
+    {
+        var model = Rigged();
+        model.Skins[0].Joints = new[] { 1, 9 };
+        Assert.Throws<GlbException>(() => GlbWriter.Write(model));
+    }
 }

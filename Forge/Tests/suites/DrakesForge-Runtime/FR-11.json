@@ -1,0 +1,23 @@
+{
+  "name": "FR-11 rigged model edited in Blender: bound by bone name, and rebound to live boars on hot reload",
+  "description": "forge_test_longboar's .glb went through Blender (body 30% longer, re-exported). Its bones match the boar's by name. Then the recipe is rewritten to Forge's unedited export: the live boar's copy must be bound to its own bones, not the prefab's.",
+  "steps": [
+    { "do": "spawn", "prefab": "forge_test_longboar", "dz": 6, "as": "longboar" },
+    { "do": "wait", "seconds": 1 },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_longboar" }, "contains": "bones=68;bound=68;", "label": "Blender's bones bound by name", "stop": true },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_longboar" }, "regex": "size=1\\.(1[5-9]|2[0-9]|3[0-5]);skinned=2;vanillaOn=0", "label": "the longer body is drawn instead of the boar's" },
+    { "do": "wait", "seconds": 1.5 },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_longboar" }, "contains": "moved=yes", "label": "it animates" },
+    { "do": "lookat", "target": "longboar", "distance": 4 },
+    { "do": "wait", "seconds": 0.5 },
+    { "do": "screenshot", "label": "long boar from Blender" },
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_longboar.json", "text": "{ \"id\": \"forge_test_longboar\", \"kind\": \"creature\", \"base\": \"Boar\", \"name\": \"Forge Long Boar\", \"look\": { \"mesh\": { \"file\": \"models/BoarRigged.glb\" } } }" } },
+    { "do": "wait", "seconds": 5 },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_longboar" }, "contains": "bones=68;bound=68;", "label": "after reload, the live boar's copy uses its own bones" },
+    { "do": "hook", "name": "forge.skinReport", "args": { "prefab": "forge_test_longboar" }, "contains": "size=1.00", "label": "and shows the reloaded model" },
+    { "do": "hook", "name": "forge.writePushFile", "args": { "file": "ForgeRuntimeTest/items/forge_test_longboar.json", "text": "{ \"id\": \"forge_test_longboar\", \"kind\": \"creature\", \"base\": \"Boar\", \"name\": \"Forge Long Boar\", \"look\": { \"mesh\": { \"file\": \"models/BoarLong.glb\" } } }" } },
+    { "do": "wait", "seconds": 5 },
+    { "do": "destroy", "target": "longboar" }
+  ],
+  "asserts": [ { "check": "noErrors", "source": "DrakesForgeRuntime" } ]
+}

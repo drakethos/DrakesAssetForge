@@ -100,9 +100,10 @@
                            IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                 <Panel>
-                    <Grid IsVisible="{Binding ModeModel}" RowDefinitions="*,Auto">
+                    <Grid IsVisible="{Binding ModeModel}" RowDefinitions="*,Auto,Auto">
                         <views:ModelViewport Parts="{Binding Parts}" Look="{Binding Look}" Markers="{Binding Markers}" Margin="16,0" />
-                        <TextBlock Grid.Row="1" Margin="16,6" Classes="muted"
+                        <views:AnimationBar Grid.Row="1" DataContext="{Binding Player}" Margin="16,6,16,0" />
+                        <TextBlock Grid.Row="2" Margin="16,6" Classes="muted"
                                    Text="Drag to orbit · wheel to zoom · double-click to reset · blue dots are snap points. Shading is approximate; Push to game shows the real shaders." />
                     </Grid>
 

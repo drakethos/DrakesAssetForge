@@ -35,17 +35,29 @@ internal static class LookApplier
 
         var donors = VisualRenderers(prefab).ToList();
         var template = donors.SelectMany(r => r.sharedMaterials).FirstOrDefault(m => m != null);
+        // The body a rigged file replaces: the biggest skinned mesh that's showing (bounds and root bone come from it).
+        var replaced = donors.OfType<SkinnedMeshRenderer>().Where(r => r.enabled && r.sharedMesh != null)
+            .OrderByDescending(r => r.sharedMesh.vertexCount).FirstOrDefault();
         foreach (var donor in donors)
             donor.enabled = false;
-
-        // Under the visual root (attach for items), so held items show the model as well as dropped ones.
-        var visual = NewVisual(prefab);
 
         // Named as the app names them (its material list), so material overrides can target "glb default" etc.
         var materials = model.Materials.Select((m, i) => GlbMaterial(m, m.Name ?? $"glb material {i}", template, textures, file, warnings)).ToList();
         var fallback = GlbMaterial(new GlbMaterial(), "glb default", template, textures, file, warnings);
+
+        // Rigged parts bend with the prefab's skeleton; the rest are still meshes.
+        var still = model.Skins.Count > 0
+            ? Skinning.Build(prefab, model, materials, fallback, replaced, file, warnings)
+            : new HashSet<int>(Enumerable.Range(0, model.Submeshes.Count));
+        if (still.Count == 0)
+            return;
+
+        // Under the visual root (attach for items), so held items show the model as well as dropped ones.
+        var visual = NewVisual(prefab);
         for (var i = 0; i < model.Submeshes.Count; i++)
         {
+            if (!still.Contains(i))
+                continue;
             var sub = model.Submeshes[i];
             var part = new GameObject($"glb{i}_{sub.Name ?? "mesh"}");
             part.transform.SetParent(visual.transform, false);

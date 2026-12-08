@@ -15,6 +15,57 @@ if (args.Length > 1 && args[0] == "diag")
 }
 
 using var session = new AssetSession(catalog);
+if (args.Length > 1 && args[0] == "animsurvey")
+{
+    foreach (var name in args.Skip(1))
+    {
+        if (!catalog.ByName.TryGetValue(name, out var e)) { Console.WriteLine($"{name}: not found"); continue; }
+        try
+        {
+            var info = PrefabReader.Inspect(session, e);
+            var decoded = info.Animations.Select(a => PreviewLoader.LoadAnimation(session, info, a)).ToList();
+            var withTracks = decoded.Count(d => d.Tracks.Count > 0);
+            Console.WriteLine($"{name,-16} animator '{info.AnimatorPath}': {info.Animations.Count} clips, {withTracks} with bone tracks, max tracks {(decoded.Count > 0 ? decoded.Max(d => d.Tracks.Count) : 0)}, unknown {(decoded.Count > 0 ? decoded.Max(d => d.UnknownBones) : 0)}");
+        }
+        catch (Exception ex) { Console.WriteLine($"{name}: {ex.GetType().Name} {ex.Message}"); }
+    }
+    return;
+}
+if (args.Length > 3 && args[0] == "pose")
+{
+    Render.Pose(session, catalog.ByName[args[1]], args[2], args[3]);
+    return;
+}
+if (args.Length > 1 && args[0] == "anim")
+{
+    AnimProbe.Run(session, catalog.ByName[args[1]], args.Length > 2 ? args[2] : null);
+    return;
+}
+if (args.Length > 1 && args[0] == "skin")
+{
+    var m = PreviewLoader.Load(session, catalog.ByName[args[1]], maxTextureSize: 16).Model!;
+    foreach (var p in m.Parts)
+    {
+        var sums = Enumerable.Range(0, p.Weights.Length / 4).Select(v => p.Weights.Skip(v * 4).Take(4).Sum()).ToList();
+        Console.WriteLine($"part {p.Name}: verts {p.Positions.Length / 3}, skin {p.Skin}, weights {(sums.Count > 0 ? $"sum {sums.Min():0.###}..{sums.Max():0.###}, max joint {p.Joints.Max()}" : "none")}");
+    }
+    foreach (var k in m.Skins)
+    {
+        Console.WriteLine($"skin {k.RendererPath}: {k.Bones.Count} bones, root {k.RootBone}");
+        // Bind check: the bone's root-space transform times its bind pose should be ~identity when the prefab is in bind pose.
+        var worst = 0f;
+        for (var i = 0; i < k.Bones.Count; i++)
+        {
+            var t = m.Transforms.First(x => x.Path == k.Bones[i]);
+            var e = k.BindPoses[i] * t.ToRoot;
+            var d = Math.Abs(e.M11 - 1) + Math.Abs(e.M22 - 1) + Math.Abs(e.M33 - 1) + Math.Abs(e.M41) + Math.Abs(e.M42) + Math.Abs(e.M43);
+            worst = Math.Max(worst, d);
+        }
+        Console.WriteLine($"  bind vs prefab pose, worst error {worst:0.####}; bones: {string.Join(", ", k.Bones.Take(6))}...");
+    }
+    foreach (var pr in m.Problems) Console.WriteLine("problem: " + pr);
+    return;
+}
 if (args.Length > 1 && args[0] == "addable")
 {
     var scripts = ComponentCatalog.ValheimScripts(session);

@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DrakesForge.App.ViewModels"
+             x:Class="DrakesForge.App.Views.AnimationBar"
+             x:DataType="vm:AnimationPlayer">
+    <!-- Animation playback under a viewport: pick a clip, play/pause, scrub, speed. Hidden when there's nothing to play. -->
+    <StackPanel Spacing="4" IsVisible="{Binding HasAnimations}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
+            <ComboBox ItemsSource="{Binding Animations}" SelectedItem="{Binding Selected}" MinWidth="170" MaxWidth="260"
+                      ToolTip.Tip="The creature's animations (from its Animator). Rest pose shows the model as rigged." />
+            <Button Grid.Column="1" Classes="small" Width="34" Content="{Binding PlayLabel}" Command="{Binding TogglePlayCommand}"
+                    IsEnabled="{Binding CanPlay}" ToolTip.Tip="Play / pause" />
+            <Slider Grid.Column="2" Minimum="0" Maximum="{Binding Length}" Value="{Binding Time}" IsEnabled="{Binding CanPlay}"
+                    VerticalAlignment="Center" ToolTip.Tip="Drag to scrub (pauses on release if you paused first)" />
+            <TextBlock Grid.Column="3" Text="{Binding TimeText}" Classes="muted" VerticalAlignment="Center" MinWidth="96" />
+            <ComboBox Grid.Column="4" ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" Width="80" ToolTip.Tip="Playback speed">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate><TextBlock Text="{Binding StringFormat={}{0}×}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <TextBlock Text="{Binding Note}" Classes="muted" TextWrapping="Wrap"
+                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+</UserControl>

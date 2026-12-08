@@ -58,7 +58,7 @@ def deploy(profile: Path) -> None:
     replace_file(DLL, target)
     manifest = target.with_name("manifest.json")
     if not manifest.exists():
-        manifest.write_text('{"name": "DrakesForgeRuntime", "version_number": "0.4.0", "author": "DrakeMods", '
+        manifest.write_text('{"name": "DrakesForgeRuntime", "version_number": "0.5.0", "author": "DrakeMods", '
                             '"description": "Forge Runtime (test build)", "website_url": "", "dependencies": []}\n')
 
     suites = profile / "BepInEx" / "config" / "DrakesTestLab" / "suites"

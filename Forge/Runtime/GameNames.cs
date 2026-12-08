@@ -13,6 +13,8 @@ internal static class GameNames
     public const string SpritesChild = "forge_sprites";
     public const string PartsChild = "forge_parts";
     public const string CollisionChild = "forge_collision";
+    /// <summary>Rigged model parts, under the prefab's Animator (see Skinning.Holder).</summary>
+    public const string SkinChild = "forge_skin";
 
     // Valheim's prefab names for stations and build tools (the values Jotunn's CraftingStations / PieceTables used).
     public const string HammerTable = "_HammerPieceTable";

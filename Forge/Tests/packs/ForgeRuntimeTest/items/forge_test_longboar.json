@@ -1,0 +1,10 @@
+{
+  "id": "forge_test_longboar",
+  "kind": "creature",
+  "base": "Boar",
+  "name": "Forge Long Boar",
+  "description": "The rigged export after a Blender edit (body 30% longer) and re-export: bones by name onto the boar's skeleton.",
+  "look": {
+    "mesh": { "file": "models/BoarLong.glb" }
+  }
+}

@@ -5,7 +5,7 @@
 {
   "name": "DrakesForge-Runtime",
   "description": "Forge registers items, recipes, pieces and creatures itself (no Jotunn) and they work in game, survive a relog and hot-reload.",
-  "requireMods": [ { "guid": "com.drakemods.forgeruntime", "minVersion": "0.4.0" } ],
+  "requireMods": [ { "guid": "com.drakemods.forgeruntime", "minVersion": "0.5.0" } ],
   "setup": { "timeOfDay": 0.5, "freezeTime": 1, "god": 1 },
   "resetBetweenTests": true
 }

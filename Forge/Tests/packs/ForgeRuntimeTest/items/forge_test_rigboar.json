@@ -1,0 +1,10 @@
+{
+  "id": "forge_test_rigboar",
+  "kind": "creature",
+  "base": "Boar",
+  "name": "Forge Rigged Boar",
+  "description": "Forge's own rigged Boar export, unchanged: it should look and move exactly like a boar.",
+  "look": {
+    "mesh": { "file": "models/BoarRigged.glb" }
+  }
+}

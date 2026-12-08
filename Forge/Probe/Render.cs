@@ -38,6 +38,33 @@ internal static class Render
         Console.WriteLine($"  wrote {dir}");
     }
 
+    /// <summary>Four frames of one animation side by side (probe pose Boar BWalk out.png).</summary>
+    public static void Pose(AssetSession session, VanillaEntry entry, string clipName, string output)
+    {
+        var preview = PreviewLoader.Load(session, entry, maxTextureSize: 256);
+        var info = preview.Info;
+        var model = preview.Model!;
+        Console.WriteLine($"animator at '{info.AnimatorPath}', {info.Animations.Count} animations: {string.Join(", ", info.Animations.Select(a => $"{a.Name} ({a.Length:0.##}s{(a.Loop ? ", loops" : "")})"))}");
+        var anim = info.Animations.First(a => a.Name == clipName);
+        var sw = Stopwatch.StartNew();
+        var clip = PreviewLoader.LoadAnimation(session, info, anim);
+        Console.WriteLine($"decoded {clip.Name} in {sw.ElapsedMilliseconds} ms: {clip.Tracks.Count} bone tracks, {clip.UnknownBones} unknown bone hashes");
+        const int w = 360, h = 300;
+        var sheet = new byte[w * 4 * h * 4];
+        for (var f = 0; f < 4; f++)
+        {
+            sw.Restart();
+            var posed = Poser.Pose(model.Parts, model.Skins, model.Transforms, clip, clip.Length * f / 4f);
+            var poseMs = sw.ElapsedMilliseconds;
+            var image = SoftwareRenderer.Render(posed, slot => SoftwareRenderer.DefaultLook(model, slot), new OrbitCamera { Yaw = 1.4f, Pitch = 0.15f }, w, h);
+            if (f == 0) Console.WriteLine($"pose {poseMs} ms, render {sw.ElapsedMilliseconds - poseMs} ms");
+            for (var y = 0; y < h; y++)
+                Array.Copy(image.Bgra, y * w * 4, sheet, (y * w * 4 + f * w) * 4, w * 4);
+        }
+        Write(new RgbaImage { Width = w * 4, Height = h, Bgra = sheet }, output);
+        Console.WriteLine("wrote " + output);
+    }
+
     private static void Write(RgbaImage image, string path)
     {
         // WriteRawImage takes RGBA; Forge images are BGRA.

@@ -87,6 +87,7 @@ internal sealed class LookBaseline
         DestroyChild(prefab, GameNames.GlowChild);
         DestroyChild(prefab, GameNames.SpritesChild);
         DestroyChild(prefab, GameNames.CollisionChild);
+        DestroyChild(Skinning.Holder(prefab).gameObject, GameNames.SkinChild);
         FieldSetter.Restore(prefab);
         foreach (var (collider, enabled) in _colliders)
             if (collider != null)

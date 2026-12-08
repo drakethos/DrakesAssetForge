@@ -231,6 +231,7 @@ public static class CodeProjectWriter
             <Reference Include="assembly_utils" HintPath="$(ManagedPath)\assembly_utils.dll" Private="false" />
             <Reference Include="UnityEngine" HintPath="$(ManagedPath)\UnityEngine.dll" Private="false" />
             <Reference Include="UnityEngine.CoreModule" HintPath="$(ManagedPath)\UnityEngine.CoreModule.dll" Private="false" />
+            <Reference Include="UnityEngine.AnimationModule" HintPath="$(ManagedPath)\UnityEngine.AnimationModule.dll" Private="false" />
             <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedPath)\UnityEngine.ImageConversionModule.dll" Private="false" />
             <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(ManagedPath)\UnityEngine.ParticleSystemModule.dll" Private="false" />
             <Reference Include="UnityEngine.PhysicsModule" HintPath="$(ManagedPath)\UnityEngine.PhysicsModule.dll" Private="false" />
@@ -316,7 +317,7 @@ public static class CodeProjectWriter
         ```
 
         3. References Forge needs (most mods have them): BepInEx, 0Harmony (BepInEx\core), assembly_valheim (publicized),
-           assembly_utils, UnityEngine, UnityEngine.CoreModule, UnityEngine.ImageConversionModule,
+           assembly_utils, UnityEngine, UnityEngine.CoreModule, UnityEngine.AnimationModule, UnityEngine.ImageConversionModule,
            UnityEngine.ParticleSystemModule, UnityEngine.PhysicsModule,
            and Valheim's `netstandard.dll` from valheim_Data\Managed. Forge needs no Jotunn.
 
@@ -383,8 +384,8 @@ public static class CodeProjectWriter
 /// <summary>Thunderstore metadata kept in the pack folder (README.md, CHANGELOG.md, icon.png) and the generated manifest.</summary>
 public static class ThunderstoreFiles
 {
-    // Packs can use sprites, effects and component changes, which need Forge Runtime 0.2.
-    public const string ForgeRuntimeDependency = "DrakeMods-DrakesForgeRuntime-0.3.0";
+    // 0.5.0 is the first runtime without Jotunn: packs no longer list Jotunn, so an older runtime would be missing it.
+    public const string ForgeRuntimeDependency = "DrakeMods-DrakesForgeRuntime-0.5.0";
     public const string JotunnDependency = "ValheimModding-Jotunn-2.30.2";
     /// <summary>A data pack needs only Forge Runtime (which needs only BepInEx).</summary>
     public static readonly string[] DataPackDependencies = { ForgeRuntimeDependency };

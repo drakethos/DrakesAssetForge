@@ -26,11 +26,32 @@ public sealed class PrefabInfo
     public IReadOnlyList<Vector3> SnapPoints { get; init; } = Array.Empty<Vector3>();
     /// <summary>Every collider in the hierarchy (solid and trigger, on or off), for showing collision.</summary>
     public IReadOnlyList<ColliderInfo> Colliders { get; init; } = Array.Empty<ColliderInfo>();
+    /// <summary>Every node in hierarchy order (the root first, path ""): skeletons for rigged export.</summary>
+    public IReadOnlyList<TransformInfo> Transforms { get; init; } = Array.Empty<TransformInfo>();
+    /// <summary>Path of the node with the Animator (creatures: "Visual"), or null when the prefab has none.</summary>
+    public string? AnimatorPath { get; init; }
+    /// <summary>What its Animator can play, by name. Decode one with <see cref="PreviewLoader.LoadAnimation"/>.</summary>
+    public IReadOnlyList<AnimationInfo> Animations { get; init; } = Array.Empty<AnimationInfo>();
+
+    internal AssetRef? Avatar { get; init; }
 
     internal AssetRef? IconSprite { get; init; }
 
     /// <summary>Material slots in the order Forge Runtime counts them (renderers in hierarchy order).</summary>
     public IEnumerable<MaterialInfo> MaterialSlots => Renderers.SelectMany(r => r.Materials);
+}
+
+/// <summary>One node of a prefab's hierarchy, in Unity's axes. Its parent is the path up to the last '/' ("" is the root).</summary>
+public sealed class TransformInfo
+{
+    public required string Path { get; init; }
+    public required Matrix4x4 ToRoot { get; init; }
+    public Vector3 LocalPosition { get; init; }
+    public Quaternion LocalRotation { get; init; } = Quaternion.Identity;
+    public Vector3 LocalScale { get; init; } = Vector3.One;
+
+    public string Name => Path.Length == 0 ? "" : Path[(Path.LastIndexOf('/') + 1)..];
+    public string? ParentPath => Path.Length == 0 ? null : Path.Contains('/') ? Path[..Path.LastIndexOf('/')] : "";
 }
 
 /// <summary>Local position, rotation and scale of a prefab's "attach" child, in Unity's axes.</summary>
@@ -89,6 +110,9 @@ public sealed class RendererInfo
     public required Matrix4x4 ToRoot { get; init; }
     public required string MeshName { get; init; }
     public required IReadOnlyList<MaterialInfo> Materials { get; init; }
+    /// <summary>Skinned meshes: each bone's node path (null when it lies outside the prefab, as worn armour's do).</summary>
+    public IReadOnlyList<string?> Bones { get; init; } = Array.Empty<string?>();
+    public string? RootBone { get; init; }
 
     internal AssetRef? Mesh { get; init; }
 }

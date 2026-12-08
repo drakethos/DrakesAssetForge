@@ -27,6 +27,36 @@ public sealed class GlbSubmesh
     /// <summary>Index into <see cref="GlbModel.Materials"/>, or -1 for none.</summary>
     public int Material { get; set; } = -1;
     public string? Name { get; set; }
+    /// <summary>Index into <see cref="GlbModel.Skins"/>, or -1 for a static mesh.</summary>
+    public int Skin { get; set; } = -1;
+    /// <summary>Skinned meshes: 4 joint indices per vertex, into the skin's <see cref="GlbSkin.Joints"/>.</summary>
+    public int[] Joints { get; set; } = Array.Empty<int>();
+    /// <summary>Skinned meshes: 4 weights per vertex, summing to 1.</summary>
+    public float[] Weights { get; set; } = Array.Empty<float>();
+}
+
+/// <summary>A node of the file's hierarchy (bones and their parents), in Unity's space.</summary>
+public sealed class GlbNode
+{
+    public string? Name { get; set; }
+    /// <summary>Index into <see cref="GlbModel.Nodes"/>, or -1 for a scene root.</summary>
+    public int Parent { get; set; } = -1;
+    public float[] Translation { get; set; } = { 0f, 0f, 0f };
+    /// <summary>x, y, z, w.</summary>
+    public float[] Rotation { get; set; } = { 0f, 0f, 0f, 1f };
+    public float[] Scale { get; set; } = { 1f, 1f, 1f };
+}
+
+/// <summary>
+/// The bones a skinned mesh bends with. A skinned mesh's positions are in bind space: joint i's world transform times
+/// inverse bind matrix i takes a vertex to where it's drawn. Unity's space, like everything else here.
+/// </summary>
+public sealed class GlbSkin
+{
+    /// <summary>Indices into <see cref="GlbModel.Nodes"/>.</summary>
+    public int[] Joints { get; set; } = Array.Empty<int>();
+    /// <summary>16 floats per joint, column-major with column vectors (glTF's and UnityEngine.Matrix4x4's layout).</summary>
+    public float[] InverseBindMatrices { get; set; } = Array.Empty<float>();
 }
 
 public sealed class GlbMaterial
@@ -45,16 +75,20 @@ public sealed class GlbModel
 {
     public IReadOnlyList<GlbSubmesh> Submeshes { get; set; } = Array.Empty<GlbSubmesh>();
     public IReadOnlyList<GlbMaterial> Materials { get; set; } = Array.Empty<GlbMaterial>();
-    /// <summary>Things skipped but not fatal (rigged skins used in rest pose, strips and fans not supported, and so on).</summary>
+    /// <summary>Every node of the file (the reader fills it; the writer writes the ones given, for skeletons).</summary>
+    public IReadOnlyList<GlbNode> Nodes { get; set; } = Array.Empty<GlbNode>();
+    public IReadOnlyList<GlbSkin> Skins { get; set; } = Array.Empty<GlbSkin>();
+    /// <summary>Things skipped but not fatal (animations, shape keys, strips and fans, and so on).</summary>
     public IReadOnlyList<string> Warnings { get; set; } = Array.Empty<string>();
 }
 
 /// <summary>
-/// Reads static meshes from a binary glTF 2.0 (.glb) file. Strict on purpose: every offset, count and index is
+/// Reads meshes from a binary glTF 2.0 (.glb) file. Strict on purpose: every offset, count and index is
 /// checked against the file before it's read, nothing is loaded from outside the file, and the limits below bound
-/// what a hostile or broken file can ask for. Rigged meshes are read in their rest pose, with a warning.
-/// Coordinates are converted from glTF's right-handed space to Unity's left-handed one (Z flipped, winding fixed,
-/// V flipped), and node transforms are applied.
+/// what a hostile or broken file can ask for. Coordinates are converted from glTF's right-handed space to Unity's
+/// left-handed one (Z flipped, winding fixed, V flipped). Static meshes get their node transforms applied; skinned
+/// meshes stay in bind space (glTF ignores a skinned mesh node's transform) and keep their joints, weights and skin.
+/// Animations and morph targets are ignored, with a warning.
 /// </summary>
 public static class GlbReader
 {
@@ -63,6 +97,7 @@ public static class GlbReader
     public const int MaxIndices = 3 << 20;
     public const int MaxImageBytes = 16 * 1024 * 1024;
     public const int MaxNodeDepth = 64;
+    public const int MaxNodes = 1 << 16;
 
     private const uint Magic = 0x46546C67; // "glTF"
     private const uint ChunkJson = 0x4E4F534A;
@@ -168,6 +203,13 @@ public static class GlbReader
             foreach (var m in _materialsJson)
                 materials.Add(ReadMaterial(m, materials.Count));
 
+            if (_nodes.Count > MaxNodes)
+                throw new GlbException($"The model has more than {MaxNodes:N0} nodes.");
+            var nodes = ReadNodes();
+            var skins = ReadSkins();
+            if (Arr(_doc["animations"]).Count > 0)
+                _warnings.Add("The file's animations are ignored: Forge uses the game's own animations.");
+
             var submeshes = new List<GlbSubmesh>();
             foreach (var root in SceneRoots())
                 Walk(root, GlbMat4.Identity, 0, new HashSet<int>(), submeshes);
@@ -176,8 +218,85 @@ public static class GlbReader
             {
                 Submeshes = submeshes,
                 Materials = materials,
+                Nodes = nodes,
+                Skins = skins,
                 Warnings = _warnings
             };
+        }
+
+        private List<GlbNode> ReadNodes()
+        {
+            var result = new List<GlbNode>();
+            foreach (var node in _nodes)
+            {
+                var t = Vec(node["translation"], 3, new float[] { 0, 0, 0 }, "node translation");
+                var r = Vec(node["rotation"], 4, new float[] { 0, 0, 0, 1 }, "node rotation");
+                var s = Vec(node["scale"], 3, new float[] { 1, 1, 1 }, "node scale");
+                result.Add(new GlbNode
+                {
+                    Name = node["name"]?.AsString(),
+                    Translation = new[] { t[0], t[1], -t[2] },
+                    Rotation = new[] { -r[0], -r[1], r[2], r[3] },
+                    Scale = s
+                });
+            }
+            for (var i = 0; i < _nodes.Count; i++)
+                foreach (var c in Arr(_nodes[i]["children"]))
+                {
+                    var child = Index(c, _nodes.Count, "child node");
+                    if (result[child].Parent >= 0 && result[child].Parent != i)
+                        throw new GlbException("A node in the model has two parents.");
+                    result[child].Parent = i;
+                }
+            return result;
+        }
+
+        private List<GlbSkin> ReadSkins()
+        {
+            var result = new List<GlbSkin>();
+            var skins = Arr(_doc["skins"]);
+            for (var s = 0; s < skins.Count; s++)
+            {
+                var jointsJson = Arr(skins[s]["joints"]);
+                if (jointsJson.Count == 0)
+                    throw new GlbException($"Skin {s} has no joints.");
+                var joints = new int[jointsJson.Count];
+                for (var j = 0; j < joints.Length; j++)
+                    joints[j] = Index(jointsJson[j], _nodes.Count, "skin joint");
+
+                var matrices = new float[joints.Length * 16];
+                var ibm = Int(skins[s]["inverseBindMatrices"], -1, "inverseBindMatrices");
+                if (ibm < 0)
+                {
+                    for (var j = 0; j < joints.Length; j++)
+                        matrices[j * 16] = matrices[j * 16 + 5] = matrices[j * 16 + 10] = matrices[j * 16 + 15] = 1f;
+                }
+                else
+                {
+                    var accessor = Element(_accessors, ibm, "inverseBindMatrices");
+                    if (accessor["type"]?.AsString() != "MAT4" || Int(accessor["componentType"], 0, "inverseBindMatrices") != 5126)
+                        throw new GlbException($"Skin {s}: inverse bind matrices must be float 4x4 matrices.");
+                    if (Int(accessor["count"], -1, "inverseBindMatrices count") != joints.Length)
+                        throw new GlbException($"Skin {s}: it has {joints.Length} joints but a different number of bind matrices.");
+                    if (accessor["sparse"] != null)
+                        throw new GlbException("inverseBindMatrices: sparse accessors aren't supported.");
+                    var (viewStart, viewLength) = View(Int(accessor["bufferView"], -1, "inverseBindMatrices bufferView"), "inverseBindMatrices");
+                    var stride = viewStride(Int(accessor["bufferView"], -1, "inverseBindMatrices bufferView"), 64, "inverseBindMatrices");
+                    var start = viewStart + Int(accessor["byteOffset"], 0, "inverseBindMatrices byteOffset");
+                    if (start < viewStart || start + (long)(joints.Length - 1) * stride + 64 > viewStart + viewLength)
+                        throw new GlbException("inverseBindMatrices: its data runs past the end of the buffer.");
+                    for (var j = 0; j < joints.Length; j++)
+                        for (var k = 0; k < 16; k++)
+                            matrices[j * 16 + k] = (float)ReadComponent(start + j * stride + k * 4, 5126, false);
+                }
+
+                // glTF to Unity: S * M * S with S = flip Z. Column-major index k is (row k % 4, column k / 4).
+                for (var k = 0; k < matrices.Length; k++)
+                    if ((k % 4 == 2) != (k / 4 % 4 == 2))
+                        matrices[k] = -matrices[k];
+                result.Add(new GlbSkin { Joints = joints, InverseBindMatrices = matrices });
+            }
+            return result;
         }
 
         private void CheckAsset()
@@ -293,8 +412,11 @@ public static class GlbReader
             var world = LocalMatrix(node).Mul(parent);
 
             var meshIndex = Int(node["mesh"], -1, "node mesh");
+            var skinIndex = Int(node["skin"], -1, "node skin");
+            if (skinIndex >= Arr(_doc["skins"]).Count)
+                throw new GlbException("The model refers to a skin that doesn't exist.");
             if (meshIndex >= 0)
-                ReadMesh(Element(_meshes, meshIndex, "mesh"), meshIndex, world, output);
+                ReadMesh(Element(_meshes, meshIndex, "mesh"), meshIndex, world, skinIndex, output);
 
             foreach (var child in Arr(node["children"]))
                 Walk(Index(child, _nodes.Count, "child node"), world, depth + 1, onPath, output);
@@ -320,7 +442,7 @@ public static class GlbReader
             return GlbMat4.Trs(s[0], s[1], s[2], r[0], r[1], r[2], r[3], t[0], t[1], t[2]);
         }
 
-        private void ReadMesh(JsonValue mesh, int meshIndex, GlbMat4 world, List<GlbSubmesh> output)
+        private void ReadMesh(JsonValue mesh, int meshIndex, GlbMat4 world, int skinIndex, List<GlbSubmesh> output)
         {
             var name = mesh["name"]?.AsString();
             var primitives = Arr(mesh["primitives"]);
@@ -340,11 +462,25 @@ public static class GlbReader
                 var posIndex = Int(attributes["POSITION"], -1, "POSITION");
                 if (posIndex < 0)
                     throw new GlbException($"Mesh {meshIndex} has no positions.");
-                if (attributes["JOINTS_0"] != null || attributes["WEIGHTS_0"] != null || prim["targets"] != null)
-                    AddOnce($"'{name ?? "mesh " + meshIndex}' is rigged or animated: its rest pose is used.");
+                if (prim["targets"] != null)
+                    AddOnce($"'{name ?? "mesh " + meshIndex}' has shape keys (morph targets): they're ignored.");
 
                 var positions = ReadAttribute(posIndex, 3, "POSITION");
                 var vertexCount = positions.Length / 3;
+
+                // Skinned: bind space, so the node's own transform isn't applied (the glTF rule).
+                var jointsIndex = Int(attributes["JOINTS_0"], -1, "JOINTS_0");
+                var weightsIndex = Int(attributes["WEIGHTS_0"], -1, "WEIGHTS_0");
+                int[] joints = Array.Empty<int>();
+                float[] weights = Array.Empty<float>();
+                var skinned = skinIndex >= 0 && jointsIndex >= 0 && weightsIndex >= 0;
+                if (skinned)
+                    (joints, weights) = ReadSkinning(jointsIndex, weightsIndex, vertexCount, Arr(Arr(_doc["skins"])[skinIndex]["joints"]).Count, meshIndex);
+                else if (jointsIndex >= 0 || weightsIndex >= 0)
+                    AddOnce($"'{name ?? "mesh " + meshIndex}' has bone weights but no skin: it's used as a still model.");
+                if (Arr(_doc["skins"]).Count > 0 && (attributes["JOINTS_1"] != null || attributes["WEIGHTS_1"] != null))
+                    AddOnce($"'{name ?? "mesh " + meshIndex}' has more than 4 bones per vertex: only the first 4 are used.");
+                var xf = skinned ? GlbMat4.Identity : world;
                 _vertices += vertexCount;
                 if (_vertices > MaxVertices)
                     throw new GlbException($"The model has more than {MaxVertices:N0} vertices.");
@@ -363,14 +499,14 @@ public static class GlbReader
                 var outPositions = new float[positions.Length];
                 for (var v = 0; v < vertexCount; v++)
                 {
-                    var (x, y, z) = world.Point(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+                    var (x, y, z) = xf.Point(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
                     outPositions[v * 3] = x;
                     outPositions[v * 3 + 1] = y;
                     outPositions[v * 3 + 2] = -z;
                 }
 
                 // Normals follow the inverse transpose of the transform, then flip Z like positions do.
-                var normalMatrix = world.NormalMatrix();
+                var normalMatrix = xf.NormalMatrix();
                 var outNormals = new float[normals.Length];
                 for (var v = 0; v < normals.Length / 3; v++)
                 {
@@ -395,7 +531,7 @@ public static class GlbReader
                 }
 
                 // Handedness flips with Z, which reverses winding; a mirroring transform already reversed it in glTF.
-                if (world.Determinant() > 0)
+                if (xf.Determinant() > 0)
                     ReverseTriangles(indices);
 
                 output.Add(new GlbSubmesh
@@ -405,9 +541,50 @@ public static class GlbReader
                     Uvs = outUvs,
                     Indices = indices,
                     Material = Int(prim["material"], -1, "primitive material"),
-                    Name = name
+                    Name = name,
+                    Skin = skinned ? skinIndex : -1,
+                    Joints = joints,
+                    Weights = weights
                 });
             }
+        }
+
+        /// <summary>JOINTS_0 and WEIGHTS_0: checked against the skin, weights normalised (a vertex with none follows joint 0).</summary>
+        private (int[] joints, float[] weights) ReadSkinning(int jointsIndex, int weightsIndex, int vertexCount, int jointCount, int meshIndex)
+        {
+            var jointsAccessor = Element(_accessors, jointsIndex, "JOINTS_0");
+            var type = Int(jointsAccessor["componentType"], 0, "JOINTS_0 componentType");
+            if (type != UnsignedByte && type != UnsignedShort)
+                throw new GlbException($"Mesh {meshIndex}: joint indices must be unsigned bytes or shorts.");
+            var rawJoints = ReadAttribute(jointsIndex, 4, "JOINTS_0");
+            var rawWeights = ReadAttribute(weightsIndex, 4, "WEIGHTS_0");
+            if (rawJoints.Length != vertexCount * 4 || rawWeights.Length != vertexCount * 4)
+                throw new GlbException($"Mesh {meshIndex}: bone weights and positions don't match.");
+
+            var joints = new int[rawJoints.Length];
+            var weights = new float[rawWeights.Length];
+            for (var v = 0; v < vertexCount; v++)
+            {
+                float sum = 0;
+                for (var k = 0; k < 4; k++)
+                {
+                    var j = (int)rawJoints[v * 4 + k];
+                    var w = Math.Max(0f, rawWeights[v * 4 + k]);
+                    if (w > 0 && j >= jointCount)
+                        throw new GlbException($"Mesh {meshIndex}: a vertex uses joint {j}, but the skin has {jointCount}.");
+                    joints[v * 4 + k] = j < jointCount ? j : 0;
+                    weights[v * 4 + k] = w;
+                    sum += w;
+                }
+                if (sum <= 0)
+                {
+                    weights[v * 4] = 1f;
+                    continue;
+                }
+                for (var k = 0; k < 4; k++)
+                    weights[v * 4 + k] /= sum;
+            }
+            return (joints, weights);
         }
 
         private int[] ReadIndices(JsonValue? accessorJson, int vertexCount, int meshIndex)

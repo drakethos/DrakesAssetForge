@@ -165,6 +165,14 @@
                                 <MenuItem Header="Copy" InputGesture="Ctrl+C" Command="{Binding CopyCommand}" />
                                 <MenuItem Header="Paste" InputGesture="Ctrl+V" Command="{Binding PasteCommand}" />
                                 <Separator />
+                                <MenuItem Header="Export model (.glb)" Command="{Binding ExportModelCommand}"
+                                          ToolTip.Tip="The item as it looks in game: model, parts, sprites and material changes. Rigged creatures keep their skeleton." />
+                                <MenuItem Header="Export textures (PNG)" Command="{Binding ExportTexturesCommand}"
+                                          ToolTip.Tip="Every texture of its materials at full size, the pack's replacement textures, and the icon" />
+                                <MenuItem Header="Export all" Command="{Binding ExportAllCommand}"
+                                          ToolTip.Tip="Model, textures and icon together in Exports/&lt;id&gt;" />
+                                <MenuItem Header="Show recipe file" Command="{Binding ShowRecipeFileCommand}" />
+                                <Separator />
                                 <MenuItem Header="Remove" Command="{Binding DeleteSelectedCommand}" />
                             </ContextMenu>
                         </ListBox.ContextMenu>
@@ -270,6 +278,8 @@
             </Border>
             <TextBlock DockPanel.Dock="Bottom" Margin="14,6" Classes="muted" TextWrapping="Wrap"
                        Text="{Binding ViewportHint}" />
+            <views:AnimationBar DockPanel.Dock="Bottom" Margin="14,6,14,0" DataContext="{Binding Player}"
+                                IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <views:ModelViewport x:Name="Viewport" Parts="{Binding Parts}" Look="{Binding Look}" Markers="{Binding Markers}" Wires="{Binding Wires}" Message="{Binding ViewportMessage}"
                                  MarkerEditing="{Binding MarkerEditing}" Constraint="{Binding SnapConstraint}" Editor="{Binding}" />
         </DockPanel>
@@ -337,7 +347,7 @@
                                         <Button Grid.Column="1" Classes="small" Content="Model file (.glb)…" Command="{Binding ChooseModelFileCommand}" />
                                         <Button Grid.Column="2" Classes="small ghost" Content="Clear" Command="{Binding ClearModelFileCommand}" IsVisible="{Binding HasModelFile}" />
                                     </Grid>
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Your own static .glb replaces the base mesh (copied into the pack's models folder). Rigged models show their rest pose." />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Your own .glb replaces the base mesh (copied into the pack's models folder). A rigged model (exported from a creature, bone names kept) moves with the creature's skeleton in game." />
                                     <TextBlock Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Text="{Binding ModelFileError}" IsVisible="{Binding HasModelFileError}" />
                                     <Grid ColumnDefinitions="Auto,90,*" ColumnSpacing="8" Margin="0,4,0,0">
                                         <TextBlock Text="Model scale ×" Classes="muted" VerticalAlignment="Center" />

@@ -9,6 +9,8 @@ internal static class MeshDecoder
     private const int ChannelPosition = 0;
     private const int ChannelNormal = 1;
     private const int ChannelUv0 = 4;
+    private const int ChannelBlendWeight = 12;
+    private const int ChannelBlendIndices = 13;
 
     internal sealed class Decoded
     {
@@ -16,6 +18,11 @@ internal static class MeshDecoder
         public required Vector3[] Normals { get; init; }
         public required Vector2[] Uvs { get; init; }
         public required List<(int[] Indices, int BaseVertex)> SubMeshes { get; init; }
+        /// <summary>Skinned meshes: 4 bone indices and 4 weights per vertex (empty when the mesh has no skin).</summary>
+        public int[] Joints { get; init; } = Array.Empty<int>();
+        public float[] Weights { get; init; } = Array.Empty<float>();
+        /// <summary>Mesh space to each bone's space at bind time (System.Numerics row-vector form).</summary>
+        public Matrix4x4[] BindPoses { get; init; } = Array.Empty<Matrix4x4>();
 
         /// <summary>
         /// Into prefab-root space, mirrored from Unity's left-handed axes to the viewer's right-handed ones
@@ -43,6 +50,16 @@ internal static class MeshDecoder
             for (var i = 0; i + 2 < indices.Length; i += 3)
                 (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
 
+            var skinned = Joints.Length == Positions.Length * 4 && Weights.Length == Joints.Length;
+            var joints = skinned ? new int[order.Count * 4] : Array.Empty<int>();
+            var weights = skinned ? new float[order.Count * 4] : Array.Empty<float>();
+            if (skinned)
+                for (var i = 0; i < order.Count; i++)
+                {
+                    Array.Copy(Joints, order[i] * 4, joints, i * 4, 4);
+                    Array.Copy(Weights, order[i] * 4, weights, i * 4, 4);
+                }
+
             var positions = new float[order.Count * 3];
             var normals = new float[order.Count * 3];
             var uvs = new float[order.Count * 2];
@@ -64,7 +81,7 @@ internal static class MeshDecoder
                 }
             }
 
-            return new ModelPart { Name = name, Positions = positions, Normals = normals, Uvs = uvs, Indices = indices, MaterialSlot = materialSlot };
+            return new ModelPart { Name = name, Positions = positions, Normals = normals, Uvs = uvs, Indices = indices, MaterialSlot = materialSlot, Joints = joints, Weights = weights };
         }
     }
 
@@ -143,13 +160,77 @@ internal static class MeshDecoder
             subMeshes.Add((indices, sm["baseVertex"].AsInt));
         }
 
+        // Skin: up to 4 influences per vertex from the blend channels (2019+), else the older m_Skin list.
+        var joints = Array.Empty<int>();
+        var weights = Array.Empty<float>();
+        if (channels.Count > ChannelBlendIndices && channels[ChannelBlendIndices].Dimension > 0)
+        {
+            var ci = channels[ChannelBlendIndices];
+            var cw = channels.Count > ChannelBlendWeight ? channels[ChannelBlendWeight] : default;
+            joints = new int[vertexCount * 4];
+            weights = new float[vertexCount * 4];
+            var n = Math.Min(ci.Dimension, 4);
+            for (var v = 0; v < vertexCount; v++)
+            {
+                var atI = streamOffsets[ci.Stream] + (long)v * strides[ci.Stream] + ci.Offset;
+                for (var k = 0; k < n; k++)
+                    joints[v * 4 + k] = (int)Component(data, atI, ci.Format, k);
+                if (cw.Dimension == 0)
+                {
+                    weights[v * 4] = 1f; // one bone per vertex: Unity stores no weights
+                    continue;
+                }
+
+                var atW = streamOffsets[cw.Stream] + (long)v * strides[cw.Stream] + cw.Offset;
+                float sum = 0;
+                for (var k = 0; k < Math.Min(cw.Dimension, n); k++)
+                    sum += weights[v * 4 + k] = Component(data, atW, cw.Format, k);
+                // Fewer weights than indices: the last one is whatever is left.
+                if (cw.Dimension < n)
+                    weights[v * 4 + cw.Dimension] = Math.Max(0, 1 - sum);
+            }
+        }
+        else if (!bf["m_Skin.Array"].IsDummy && bf["m_Skin.Array"].Children.Count == vertexCount && vertexCount > 0)
+        {
+            joints = new int[vertexCount * 4];
+            weights = new float[vertexCount * 4];
+            var v = 0;
+            foreach (var w in bf["m_Skin.Array"].Children)
+            {
+                for (var k = 0; k < 4; k++)
+                {
+                    weights[v * 4 + k] = w[$"weight[{k}]"].AsFloat;
+                    joints[v * 4 + k] = w[$"boneIndex[{k}]"].AsInt;
+                }
+                v++;
+            }
+        }
+
+        var bindPoses = bf["m_BindPose.Array"].IsDummy
+            ? Array.Empty<Matrix4x4>()
+            : bf["m_BindPose.Array"].Children.Select(UnityMatrix).ToArray();
+
         return new Decoded
         {
             Positions = Read3(ChannelPosition),
             Normals = Read3(ChannelNormal),
             Uvs = Read2(ChannelUv0),
-            SubMeshes = subMeshes
+            SubMeshes = subMeshes,
+            Joints = joints,
+            Weights = weights,
+            BindPoses = bindPoses
         };
+    }
+
+    /// <summary>Unity's Matrix4x4f (eRC: row R, column C, column vectors) as System.Numerics' row-vector form: transposed.</summary>
+    private static Matrix4x4 UnityMatrix(AssetTypeValueField m)
+    {
+        float E(int r, int c) => m[$"e{r}{c}"].AsFloat;
+        return new Matrix4x4(
+            E(0, 0), E(1, 0), E(2, 0), E(3, 0),
+            E(0, 1), E(1, 1), E(2, 1), E(3, 1),
+            E(0, 2), E(1, 2), E(2, 2), E(3, 2),
+            E(0, 3), E(1, 3), E(2, 3), E(3, 3));
     }
 
     private readonly record struct Channel(int Stream, int Offset, int Format, int Dimension);

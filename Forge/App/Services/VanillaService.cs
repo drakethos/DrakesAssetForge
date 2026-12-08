@@ -104,6 +104,10 @@ public sealed class VanillaService : IDisposable
     }
 
     /// <summary>The model decoded with large textures, for export. Not cached: the preview keeps its small copy.</summary>
+    /// <summary>Decodes one of a prefab's animations (see <see cref="PrefabInfo.Animations"/>).</summary>
+    public Task<DecodedAnimation> LoadAnimationAsync(PrefabInfo info, AnimationInfo animation) =>
+        OnWorker(() => PreviewLoader.LoadAnimation(_session, info, animation));
+
     public Task<VanillaModel?> LoadModelForExportAsync(VanillaEntry entry, int maxTextureSize) =>
         OnWorker(() => PreviewLoader.Load(_session, entry, true, maxTextureSize).Model);
 

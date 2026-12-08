@@ -6,7 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Release tag runtime-v{Version} must match (checked by .github/workflows/release.yml). -->
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <!-- Thunderstore-style plugin folder so the dev deploy matches a real install. -->
     <ForgePluginFolder>DrakeMods-DrakesForgeRuntime</ForgePluginFolder>
   </PropertyGroup>
@@ -45,6 +45,7 @@
     <Reference Include="SoftReferenceableAssets" HintPath="$(ForgeManagedDir)\SoftReferenceableAssets.dll" Private="false" />
     <Reference Include="UnityEngine" HintPath="$(ForgeManagedDir)\UnityEngine.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(ForgeManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(ForgeManagedDir)\UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ForgeManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false" />
     <!-- Fire and glow effects. -->
     <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(ForgeManagedDir)\UnityEngine.ParticleSystemModule.dll" Private="false" />

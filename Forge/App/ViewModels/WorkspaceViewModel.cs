@@ -114,6 +114,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     partial void OnSelectedChanged(PackListItem? value)
     {
         Editor?.SaveNow();
+        Editor?.Player?.Stop();
         Editor = value != null ? new ItemEditorViewModel(value.Recipe, _main) : null;
     }
 
@@ -131,6 +132,42 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     [RelayCommand]
     private void AddMore() => _main.GoTo(Step.Browse);
+
+    [RelayCommand]
+    private async Task ExportModel()
+    {
+        if (Editor is { } editor && await editor.ExportModelAsync() is { } path)
+            Services.Shell.RevealFile(path);
+    }
+
+    [RelayCommand]
+    private async Task ExportTextures()
+    {
+        if (Editor is { } editor && await editor.ExportTexturesAsync() is { } folder)
+            Services.Shell.OpenFolder(folder);
+    }
+
+    /// <summary>Model, full-size textures and icon together in the item's export folder.</summary>
+    [RelayCommand]
+    private async Task ExportAll()
+    {
+        if (Editor is not { } editor)
+            return;
+        var model = await editor.ExportModelAsync();
+        var textures = await editor.ExportTexturesAsync();
+        if (model != null || textures != null)
+        {
+            _main.Status = $"Exported {editor.Id}: {(model != null ? "model" : "no model")}, {(textures != null ? "textures and icon" : "no textures")} in {editor.ExportFolder}.";
+            Services.Shell.OpenFolder(editor.ExportFolder);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowRecipeFile()
+    {
+        if (Selected != null && _main.Pack is { } pack)
+            Services.Shell.RevealFile(pack.RecipePath(Selected.Recipe));
+    }
 
     [RelayCommand]
     private void DeleteSelected()

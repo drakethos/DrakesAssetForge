@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+Packs made for this version need only BepInEx. Data packs from the app pin Forge Runtime 0.5.0.
 
 - **No more Jotunn.** Forge Runtime registers its items, pieces and creatures with the game itself (ObjectDB, ZNetScene, the build tools' piece tables), with the same timing as before, so packs need only BepInEx. It still runs fine next to Jotunn: nothing is registered twice. Hammer tabs: Valheim's own tab names plus `Building`, `HeavyBuild` and `Mead` as before; an unknown tab name now keeps the base piece's tab (with a warning) instead of making a new tab.
 - Fix: a model file (`look.mesh.file`) or borrowed mesh (`look.mesh.prefab`) on items whose `attach` is turned (spears, swords) showed backwards and shifted in game. It now sits at the prefab root's pose, as the app shows it.
+- **Rigged model files.** A `look.mesh.file` `.glb` with a skin (an armature in Blender) is bound to the prefab's own skeleton by bone name, so the game's animations move it: re-shape a boar in Blender on its own rig and it walks, runs and attacks with it. Bones the file has and the prefab lacks follow their nearest parent that it has (with a warning); a model with none of the prefab's bones is shown still. Live creatures pick up a reloaded rig on hot reload. Death ragdolls still show the vanilla body.
 - `"kind": "creature"`: a new creature cloned from any Character prefab (a player-like NPC from `Player`). It is registered as a network prefab, so it syncs and saves with the world like any creature. Used by DrakesCombatTrainer's Training Bjorn.
 - `components.replace`: `{ "Player": "MyHumanoid" }` swaps a component for a type that shares a base class with it (from any loaded mod). The shared base classes' fields are copied (speeds, eye, effects…), references to the old component elsewhere in the prefab are re-pointed, and the swap runs before `remove`.
 - `fields` take prefab references by name (`"m_unarmedWeapon": "PlayerUnarmed"`; a component-typed field gets that prefab's component), plus arrays and lists (`"m_defaultItems": ["SwordBronze", "ShieldWood"]`).

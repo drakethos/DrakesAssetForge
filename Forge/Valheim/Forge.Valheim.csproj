@@ -7,6 +7,10 @@
     <AssemblyName>DrakesForge.Valheim</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The dev probe pokes at asset internals (clips, animators). -->
+    <InternalsVisibleTo Include="Forge.Probe" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="AssetsTools.NET" Version="3.0.5" />
     <PackageReference Include="AssetsTools.NET.Texture" Version="3.0.2" />
     <!-- SoftRef bundles carry no type trees for Valheim scripts; field layouts come from the game's own DLLs. -->

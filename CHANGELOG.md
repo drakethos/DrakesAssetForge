@@ -5,6 +5,14 @@ Two things release from this repo, each with its own version and tag:
 - **Drakes Asset Forge** (the desktop app): tags `app-v*`
 - **Drakes Forge Runtime** (the BepInEx mod packs need): tags `runtime-v*`, changelog in [Forge/Runtime/thunderstore/CHANGELOG.md](Forge/Runtime/thunderstore/CHANGELOG.md)
 
+## App 0.5.1
+
+Fixes the Hexium upload of 0.5.0: Hexium refuses a plugin DLL that is already published, and the Tools package carried a second copy of Forge Runtime.
+
+- The Hexium/Gale Tools package no longer ships its own `runtime/DrakesForgeRuntime.dll`; Forge Runtime comes from its dependency. The portable Windows and Linux downloads still include it.
+- Settings → Install Forge Runtime finds the runtime beside the app (`plugins/DrakeMods-DrakesForgeRuntime/`) when the app has no copy of its own.
+- Nothing else changes from 0.5.0 (0.5.0 was tagged but never published).
+
 ## App 0.5.0
 
 Pairs with Forge Runtime 0.5.0 (no Jotunn).

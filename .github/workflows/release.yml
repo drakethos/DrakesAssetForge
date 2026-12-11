@@ -116,6 +116,11 @@ jobs:
           if ($description.Length -gt 256) { Write-Error "description too long ($($description.Length))"; exit 1 }
           New-Item -ItemType Directory -Force pkg-app | Out-Null
           Copy-Item -Path dist/app/* -Destination pkg-app -Recurse -Force
+          # The Runtime package is this package's dependency, so its DLL is not shipped a second time: Hexium refuses
+          # a plugin DLL that is byte-identical to one already published ("byte-identical to one already published").
+          # The portable zips keep it (the app installs Forge Runtime from there; here it finds the dependency's copy).
+          Remove-Item pkg-app/runtime -Recurse -Force
+          if (Get-ChildItem pkg-app -Recurse -Filter *.dll) { Write-Error "Hexium Tools package must not contain DLLs"; exit 1 }
           Copy-Item Forge/App/thunderstore/icon.png, Forge/App/thunderstore/README.md, CHANGELOG.md pkg-app/ -Force
           New-Item -ItemType Directory -Force pkg-app/screenshots | Out-Null
           Copy-Item Forge/App/thunderstore/screenshots/* pkg-app/screenshots/ -Force

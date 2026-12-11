@@ -134,17 +134,25 @@ public static class PushTargets
         }
     }
 
-    /// <summary>The Forge Runtime DLL shipped next to the app (copied in at build time), if present.</summary>
+    /// <summary>
+    /// The Forge Runtime DLL to install elsewhere: the copy shipped next to the app (the portable downloads), else the one
+    /// from the Runtime package beside this app in a mod profile (the Hexium/Gale Tools package leaves its own copy out,
+    /// since the Runtime package is its dependency and Hexium refuses a DLL that's published twice).
+    /// </summary>
     public static string? BundledRuntime()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "runtime", "DrakesForgeRuntime.dll");
-        return File.Exists(path) ? path : null;
+        if (File.Exists(path))
+            return path;
+        var plugins = Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var sibling = plugins == null ? null : Path.Combine(plugins, "DrakeMods-DrakesForgeRuntime", "DrakesForgeRuntime.dll");
+        return sibling != null && File.Exists(sibling) ? sibling : null;
     }
 
     /// <summary>Installs the runtime the way Thunderstore would: plugins\DrakeMods-DrakesForgeRuntime\.</summary>
     public static string InstallRuntime(PushTarget target)
     {
-        var dll = BundledRuntime() ?? throw new FileNotFoundException("This build of the app doesn't include Forge Runtime.");
+        var dll = BundledRuntime() ?? throw new FileNotFoundException("Forge Runtime isn't next to the app. Install the DrakesForgeRuntime package, or use the portable download, which includes it.");
         var dir = Path.Combine(target.Folder, "DrakeMods-DrakesForgeRuntime");
         Directory.CreateDirectory(dir);
         File.Copy(dll, Path.Combine(dir, "DrakesForgeRuntime.dll"), true);
